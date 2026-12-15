@@ -121,6 +121,11 @@ public class MahasiswaController : ControllerBase
             return NotFound(new { message = "Data mahasiswa tidak ditemukan." });
         }
 
+        if (await _context.Konsultasi.AnyAsync(k => k.MahasiswaId == id))
+        {
+            return Conflict(new { message = "Mahasiswa tidak dapat dihapus karena memiliki riwayat konsultasi." });
+        }
+
         if (!await _context.Dosen.AnyAsync(d => d.DosenId == request.DosenId))
         {
             return BadRequest(new { message = "Dosen wali tidak ditemukan. Pilih dosen wali yang tersedia." });
@@ -130,6 +135,15 @@ public class MahasiswaController : ControllerBase
         if (await _context.Mahasiswa.AnyAsync(m => m.Nim == request.Nim && m.MahasiswaId != id))
         {
             return Conflict(new { message = "NIM sudah terdaftar pada mahasiswa lain." });
+        }
+
+        if (mahasiswa.DosenId != request.DosenId &&
+            await _context.Konsultasi.AnyAsync(k =>
+                k.MahasiswaId == id &&
+                (k.StatusKonsultasi == KonstantaPerwalian.StatusKonsultasi.Diajukan ||
+                 k.StatusKonsultasi == KonstantaPerwalian.StatusKonsultasi.Disetujui)))
+        {
+            return Conflict(new { message = "Dosen wali tidak dapat diubah karena mahasiswa masih memiliki konsultasi aktif." });
         }
 
         mahasiswa.Nim = request.Nim;
@@ -151,6 +165,11 @@ public class MahasiswaController : ControllerBase
         if (mahasiswa == null)
         {
             return NotFound(new { message = "Data mahasiswa tidak ditemukan." });
+        }
+
+        if (await _context.Konsultasi.AnyAsync(k => k.MahasiswaId == id))
+        {
+            return Conflict(new { message = "Mahasiswa tidak dapat dihapus karena memiliki riwayat konsultasi." });
         }
 
         _context.Mahasiswa.Remove(mahasiswa);

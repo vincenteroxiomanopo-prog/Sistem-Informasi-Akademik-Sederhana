@@ -10,4 +10,5 @@ public class Dosen
 
     // satu dosen banyak mahasiswa bimbingan
     public List<Mahasiswa> DaftarMahasiswa { get; set; } = new();
+    public List<JadwalKonsultasi> DaftarJadwal { get; set; } = new();
 }

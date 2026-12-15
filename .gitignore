@@ -484,3 +484,11 @@ $RECYCLE.BIN/
 *.db
 *.db-shm
 *.db-wal
+# Local AI Agent Rules & Skills
+.agents/
+.agent/
+
+# SQLite Database & Temporary Lock Files
+*.db
+*.db-shm
+*.db-wal

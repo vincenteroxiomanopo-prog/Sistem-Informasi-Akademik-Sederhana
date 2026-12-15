@@ -11,4 +11,6 @@ public class Mahasiswa
     // Foreign key dan navigasi ke dosen wali
     public int DosenId { get; set; }
     public Dosen? Dosen { get; set; }
+
+    public List<Konsultasi> DaftarKonsultasi { get; set; } = new();
 }

@@ -133,6 +133,11 @@ public class DosenController : ControllerBase
             return Conflict(new { message = "Dosen tidak dapat dihapus karena masih menjadi dosen wali bagi mahasiswa." });
         }
 
+        if (await _context.JadwalKonsultasi.AnyAsync(j => j.DosenId == id))
+        {
+            return Conflict(new { message = "Dosen tidak dapat dihapus karena masih memiliki jadwal konsultasi." });
+        }
+
         _context.Dosen.Remove(dosen);
         await _context.SaveChangesAsync();
 
