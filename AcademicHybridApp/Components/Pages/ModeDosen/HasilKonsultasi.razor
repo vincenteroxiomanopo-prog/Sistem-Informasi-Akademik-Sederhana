@@ -1,0 +1,143 @@
+@page "/dsn/permohonan/{Id:int}/hasil"
+@inject ActiveUserService ActiveUser
+@inject KonsultasiService KonsultasiApi
+@inject NotificationService Notifier
+@inject NavigationManager Navigation
+
+<PageTitle>Hasil Konsultasi</PageTitle>
+
+<div class="mb-3">
+    <a class="btn btn-outline-secondary btn-sm" href="dsn/permohonan/@Id">Kembali ke Detail</a>
+</div>
+
+<h1>Hasil Konsultasi</h1>
+
+@if (isLoading)
+{
+    <div class="d-flex align-items-center gap-2 my-3">
+        <div class="spinner-border spinner-border-sm" role="status"></div>
+        <span>Memuat data konsultasi...</span>
+    </div>
+}
+else if (errorMessage is not null)
+{
+    <div class="alert alert-danger">
+        <p class="mb-2">@errorMessage</p>
+        <button class="btn btn-outline-danger btn-sm" @onclick="LoadAsync">Coba Lagi</button>
+    </div>
+}
+else if (konsultasi is not null)
+{
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <h5 class="card-title mb-1">@konsultasi.NamaMahasiswa (@konsultasi.Nim)</h5>
+                    <p class="text-muted mb-1">Topik: @konsultasi.Topik</p>
+                    <small class="text-muted">
+                        @konsultasi.Tanggal.ToString("dd MMM yyyy"), @konsultasi.JamMulai.ToString("HH:mm") - @konsultasi.JamSelesai.ToString("HH:mm") WIB
+                    </small>
+                </div>
+                <StatusBadge Status="@konsultasi.StatusKonsultasi" />
+            </div>
+        </div>
+    </div>
+
+    @if (konsultasi.StatusKonsultasi == "Selesai")
+    {
+        <div class="alert alert-success">
+            <strong>Konsultasi sudah selesai.</strong>
+            <p class="mb-0 mt-1">Catatan dosen: @konsultasi.CatatanDosen</p>
+        </div>
+    }
+    else if (konsultasi.StatusKonsultasi != "Disetujui")
+    {
+        <div class="alert alert-warning">
+            Konsultasi berstatus <strong>@konsultasi.StatusKonsultasi</strong> tidak dapat diselesaikan.
+        </div>
+    }
+    else
+    {
+        <EditForm Model="model" OnValidSubmit="SelesaikanAsync">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" />
+
+            <div class="mb-3">
+                <label class="form-label" for="catatanDosen">Catatan Dosen (wajib, maks. 1000 karakter)</label>
+                <InputTextArea id="catatanDosen" class="form-control" rows="5" @bind-Value="model.CatatanDosen" />
+                <div class="form-text">@model.CatatanDosen.Length / 1000 karakter</div>
+            </div>
+
+            <button type="submit" class="btn btn-success" disabled="@isSubmitting">
+                @(isSubmitting ? "Menyimpan..." : "Selesaikan Konsultasi")
+            </button>
+        </EditForm>
+    }
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private KonsultasiModel? konsultasi;
+    private SelesaikanRequestModel model = new();
+    private bool isLoading = true;
+    private bool isSubmitting;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (ActiveUser.ActiveUserType != UserRoleType.Dosen || !ActiveUser.ActiveDosenId.HasValue)
+        {
+            Notifier.ShowWarning("Silakan pilih akun Dosen terlebih dahulu.");
+            Navigation.NavigateTo("/pilih-pengguna");
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+
+        var result = await KonsultasiApi.GetByIdAsync(Id);
+        if (result.IsSuccess && result.Data is not null)
+        {
+            if (result.Data.DosenId != ActiveUser.ActiveDosenId!.Value)
+            {
+                errorMessage = "Anda hanya dapat menyelesaikan konsultasi mahasiswa bimbingan Anda.";
+            }
+            else
+            {
+                konsultasi = result.Data;
+                model = new SelesaikanRequestModel { DosenId = ActiveUser.ActiveDosenId.Value };
+            }
+        }
+        else
+        {
+            errorMessage = result.Message;
+        }
+
+        isLoading = false;
+    }
+
+    private async Task SelesaikanAsync()
+    {
+        if (isSubmitting || !ActiveUser.ActiveDosenId.HasValue) return;
+        isSubmitting = true;
+
+        var result = await KonsultasiApi.SelesaikanAsync(Id, ActiveUser.ActiveDosenId.Value, model.CatatanDosen);
+        isSubmitting = false;
+
+        if (result.IsSuccess)
+        {
+            Notifier.ShowSuccess(result.Message);
+            await LoadAsync();
+        }
+        else
+        {
+            Notifier.ShowError(result.Message);
+        }
+    }
+}

@@ -1,0 +1,110 @@
+@page "/mhs/konsultasi"
+@inject ActiveUserService ActiveUser
+@inject KonsultasiService KonsultasiApi
+@inject NotificationService Notifier
+@inject NavigationManager Navigation
+
+<PageTitle>Konsultasi Saya</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="mb-0">Konsultasi Saya</h1>
+    <a class="btn btn-primary" href="mhs/jadwal">Ajukan Baru</a>
+</div>
+
+@if (isLoading)
+{
+    <div class="d-flex align-items-center gap-2 my-3">
+        <div class="spinner-border spinner-border-sm" role="status"></div>
+        <span>Memuat riwayat konsultasi...</span>
+    </div>
+}
+else if (errorMessage is not null)
+{
+    <div class="alert alert-danger">
+        <p class="mb-2">@errorMessage</p>
+        <button class="btn btn-outline-danger btn-sm" @onclick="LoadAsync">Coba Lagi</button>
+    </div>
+}
+else if (konsultasiList.Count == 0)
+{
+    <div class="alert alert-info">Anda belum memiliki riwayat pengajuan konsultasi.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead>
+                <tr>
+                    <th>Tanggal Pengajuan</th>
+                    <th>Jadwal</th>
+                    <th>Topik</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var k in konsultasiList)
+                {
+                    <tr>
+                        <td>@CampusTimeHelper.ToCampusTime(k.TanggalPengajuan).ToString("dd MMM yyyy HH:mm") WIB</td>
+                        <td>
+                            <div>@k.Tanggal.ToString("dd MMM yyyy")</div>
+                            <small class="text-muted">@k.JamMulai.ToString("HH:mm") - @k.JamSelesai.ToString("HH:mm") (@k.Metode)</small>
+                        </td>
+                        <td>@k.Topik</td>
+                        <td><StatusBadge Status="@k.StatusKonsultasi" /></td>
+                        <td>
+                            <a class="btn btn-sm btn-outline-primary" href="mhs/konsultasi/@k.KonsultasiId">Detail</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private List<KonsultasiModel> konsultasiList = new();
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (ActiveUser.ActiveUserType != UserRoleType.Mahasiswa || !ActiveUser.ActiveMahasiswaId.HasValue)
+        {
+            Notifier.ShowWarning("Silakan pilih akun Mahasiswa terlebih dahulu.");
+            Navigation.NavigateTo("/pilih-pengguna");
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (!ActiveUser.ActiveMahasiswaId.HasValue) return;
+
+        isLoading = true;
+        errorMessage = null;
+
+        var result = await KonsultasiApi.GetByMahasiswaAsync(ActiveUser.ActiveMahasiswaId.Value);
+        if (result.StatusCode == 404)
+        {
+            ActiveUser.Clear();
+            Notifier.ShowWarning("Data mahasiswa tidak ditemukan. Silakan pilih pengguna kembali.");
+            Navigation.NavigateTo("/pilih-pengguna");
+            return;
+        }
+
+        if (result.IsSuccess && result.Data is not null)
+        {
+            konsultasiList = result.Data;
+        }
+        else
+        {
+            errorMessage = result.Message;
+        }
+
+        isLoading = false;
+    }
+}

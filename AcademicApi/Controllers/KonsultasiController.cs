@@ -13,15 +13,18 @@ public class KonsultasiController : ControllerBase
 {
     private readonly AcademicDbContext _context;
     private readonly TimeProvider _timeProvider;
+    private readonly IConfiguration _configuration;
     private readonly ILogger<KonsultasiController> _logger;
 
     public KonsultasiController(
         AcademicDbContext context,
         TimeProvider timeProvider,
+        IConfiguration configuration,
         ILogger<KonsultasiController> logger)
     {
         _context = context;
         _timeProvider = timeProvider;
+        _configuration = configuration;
         _logger = logger;
     }
 
@@ -379,5 +382,77 @@ public class KonsultasiController : ControllerBase
 
         await _context.SaveChangesAsync();
         return NoContent();
+    }
+
+    [HttpPost("/api/konsultasi/{id:int}/check-in")]
+    public async Task<ActionResult<KonsultasiResponseDto>> CheckInKonsultasi(int id, CheckInRequestDto request)
+    {
+        var konsultasi = await _context.Konsultasi
+            .Include(k => k.JadwalKonsultasi)
+            .FirstOrDefaultAsync(k => k.KonsultasiId == id);
+
+        if (konsultasi is null)
+        {
+            return NotFound(new { message = "Data konsultasi tidak ditemukan." });
+        }
+
+        if (konsultasi.StatusKonsultasi != KonstantaPerwalian.StatusKonsultasi.Disetujui)
+        {
+            return Conflict(new { message = $"Check-in hanya dapat dilakukan pada konsultasi berstatus Disetujui (status saat ini: {konsultasi.StatusKonsultasi})." });
+        }
+
+        var jadwal = konsultasi.JadwalKonsultasi!;
+        if (jadwal.Metode != KonstantaPerwalian.MetodeKonsultasi.TatapMuka)
+        {
+            return BadRequest(new { message = "Check-in hanya berlaku untuk konsultasi metode TatapMuka." });
+        }
+
+        if (konsultasi.WaktuCheckIn.HasValue)
+        {
+            return Conflict(new { message = "Check-in sudah pernah dilakukan untuk konsultasi ini." });
+        }
+
+        if (!double.IsFinite(request.Latitude) || request.Latitude < -90 || request.Latitude > 90)
+        {
+            return BadRequest(new { message = "Latitude harus berada di antara -90 dan 90." });
+        }
+
+        if (!double.IsFinite(request.Longitude) || request.Longitude < -180 || request.Longitude > 180)
+        {
+            return BadRequest(new { message = "Longitude harus berada di antara -180 dan 180." });
+        }
+
+        if (request.AkurasiLokasi.HasValue && (!double.IsFinite(request.AkurasiLokasi.Value) || request.AkurasiLokasi.Value <= 0))
+        {
+            return BadRequest(new { message = "Akurasi lokasi harus lebih besar dari 0." });
+        }
+
+        if (KonsultasiRules.IsCheckInTooFarInFuture(request.WaktuCheckIn, _timeProvider, maxFutureMinutes: 5))
+        {
+            return BadRequest(new { message = "Waktu check-in tidak boleh lebih dari 5 menit ke depan dari waktu server." });
+        }
+
+        var campusCheckInDate = DateOnly.FromDateTime(KonsultasiRules.ToCampusDateTime(request.WaktuCheckIn));
+        if (campusCheckInDate != jadwal.Tanggal)
+        {
+            return BadRequest(new { message = "Tanggal check-in (WIB) harus sama dengan tanggal jadwal konsultasi." });
+        }
+
+        var menitSebelum = _configuration.GetValue("CheckIn:MenitSebelum", 30);
+        var menitSesudah = _configuration.GetValue("CheckIn:MenitSesudah", 60);
+        if (!KonsultasiRules.IsWithinCheckInWindow(jadwal.Tanggal, jadwal.JamMulai, request.WaktuCheckIn, menitSebelum, menitSesudah))
+        {
+            return BadRequest(new { message = $"Check-in hanya dapat dilakukan {menitSebelum} menit sebelum hingga {menitSesudah} menit sesudah jam mulai jadwal." });
+        }
+
+        konsultasi.WaktuCheckIn = request.WaktuCheckIn.UtcDateTime;
+        konsultasi.LatitudeCheckIn = request.Latitude;
+        konsultasi.LongitudeCheckIn = request.Longitude;
+        konsultasi.AkurasiLokasi = request.AkurasiLokasi;
+
+        await _context.SaveChangesAsync();
+
+        var response = await QueryResponse().FirstAsync(k => k.KonsultasiId == konsultasi.KonsultasiId);
+        return Ok(response);
     }
 }

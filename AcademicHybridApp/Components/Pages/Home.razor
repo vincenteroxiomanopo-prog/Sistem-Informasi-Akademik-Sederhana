@@ -1,13 +1,32 @@
 ﻿@page "/"
 @inject DosenService DosenApi
 @inject MahasiswaService MahasiswaApi
+@inject ActiveUserService ActiveUser
+@inject NavigationManager Navigation
 
 <PageTitle>Beranda</PageTitle>
 
-<h1>Sistem Informasi Akademik Sederhana</h1>
+<h1>Sistem Informasi Akademik &amp; Perwalian</h1>
 <p class="text-muted">
-    Aplikasi pengelola data dosen dan mahasiswa.
+    Aplikasi pengelola data dosen, mahasiswa, dan konsultasi perwalian.
 </p>
+
+<div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <strong>Peran Aktif:</strong> @RoleLabel
+    </div>
+    <div class="d-flex gap-2">
+        @if (ActiveUser.ActiveUserType == UserRoleType.Dosen && ActiveUser.ActiveDosenId.HasValue)
+        {
+            <a class="btn btn-sm btn-primary" href="dsn">Buka Dashboard Dosen</a>
+        }
+        else if (ActiveUser.ActiveUserType == UserRoleType.Mahasiswa && ActiveUser.ActiveMahasiswaId.HasValue)
+        {
+            <a class="btn btn-sm btn-primary" href="mhs">Buka Dashboard Mahasiswa</a>
+        }
+        <a class="btn btn-sm btn-outline-primary" href="pilih-pengguna">Pilih / Ganti Pengguna</a>
+    </div>
+</div>
 
 @if (errorMessage is not null)
 {
@@ -45,6 +64,14 @@
     private int? jumlahMahasiswa;
     private bool isLoading = true;
     private string? errorMessage;
+
+    private string RoleLabel => ActiveUser.ActiveUserType switch
+    {
+        UserRoleType.Dosen when ActiveUser.ActiveDosenId.HasValue => $"Dosen (ID #{ActiveUser.ActiveDosenId})",
+        UserRoleType.Mahasiswa when ActiveUser.ActiveMahasiswaId.HasValue => $"Mahasiswa (ID #{ActiveUser.ActiveMahasiswaId})",
+        UserRoleType.Petugas => "Petugas Akademik",
+        _ => "Petugas Akademik (Default)"
+    };
 
     protected override async Task OnInitializedAsync()
     {

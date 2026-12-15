@@ -5,11 +5,11 @@ namespace AcademicHybridApp.Services;
 
 public static class ApiErrorReader
 {
-    // Massage if API Tidak aktif/terakses
+    // Pesan jika API tidak aktif/terakses
     public const string ServerUnreachable =
         "Tidak dapat menghubungi server. Pastikan API sudah berjalan, lalu coba lagi.";
 
-    // Respons massage error dari API 
+    // Respons pesan error dari API
     public static async Task<string> ReadMessageAsync(HttpResponseMessage response)
     {
         try
@@ -23,11 +23,12 @@ public static class ApiErrorReader
 
                 if (root.ValueKind == JsonValueKind.Object)
                 {
-                    // Bentuk 1: { "message": "..." } (404, 409, dan 400)
+                    // Bentuk 1: { "message": "..." }
                     if (root.TryGetProperty("message", out var message)
                         && message.ValueKind == JsonValueKind.String)
                     {
-                        return message.GetString() ?? string.Empty;
+                        var text = message.GetString();
+                        if (!string.IsNullOrWhiteSpace(text)) return text;
                     }
 
                     // Bentuk 2: validasi otomatis ASP.NET: { "errors": { "Email": ["..."] } }
@@ -40,11 +41,29 @@ public static class ApiErrorReader
                             if (field.Value.ValueKind != JsonValueKind.Array) continue;
                             foreach (var item in field.Value.EnumerateArray())
                             {
-                                if (item.GetString() is { } text) messages.Add(text);
+                                if (item.GetString() is { } text && !string.IsNullOrWhiteSpace(text))
+                                {
+                                    messages.Add(text);
+                                }
                             }
                         }
 
                         if (messages.Count > 0) return string.Join(" ", messages);
+                    }
+
+                    // Bentuk 3: ProblemDetails (detail / title)
+                    if (root.TryGetProperty("detail", out var detail)
+                        && detail.ValueKind == JsonValueKind.String
+                        && !string.IsNullOrWhiteSpace(detail.GetString()))
+                    {
+                        return detail.GetString()!;
+                    }
+
+                    if (root.TryGetProperty("title", out var title)
+                        && title.ValueKind == JsonValueKind.String
+                        && !string.IsNullOrWhiteSpace(title.GetString()))
+                    {
+                        return title.GetString()!;
                     }
                 }
             }
@@ -55,6 +74,7 @@ public static class ApiErrorReader
 
         return response.StatusCode switch
         {
+            HttpStatusCode.Forbidden => "Anda tidak memiliki izin untuk melakukan tindakan ini.",
             HttpStatusCode.NotFound => "Data tidak ditemukan.",
             HttpStatusCode.Conflict => "Data bentrok dengan data yang sudah ada.",
             HttpStatusCode.BadRequest => "Data yang dikirim tidak valid.",

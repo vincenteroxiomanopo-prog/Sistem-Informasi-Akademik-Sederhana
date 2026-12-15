@@ -1,0 +1,26 @@
+@implements IDisposable
+
+<span class="badge @(isOnline ? "bg-success" : "bg-danger")" title="Status koneksi perangkat">
+    @(isOnline ? "Online" : "Offline")
+</span>
+
+@code {
+    private bool isOnline;
+
+    protected override void OnInitialized()
+    {
+        isOnline = Connectivity.Current.NetworkAccess == NetworkAccess.Internet;
+        Connectivity.Current.ConnectivityChanged += OnConnectivityChanged;
+    }
+
+    private void OnConnectivityChanged(object? sender, ConnectivityChangedEventArgs e)
+    {
+        isOnline = e.NetworkAccess == NetworkAccess.Internet;
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Connectivity.Current.ConnectivityChanged -= OnConnectivityChanged;
+    }
+}

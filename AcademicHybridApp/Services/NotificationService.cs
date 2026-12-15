@@ -1,18 +1,27 @@
 ﻿namespace AcademicHybridApp.Services;
 
-// Loc Notif 
+public enum NotificationKind
+{
+    Success,
+    Error,
+    Warning
+}
+
 public class NotificationService
 {
     private int _version;
 
     public string? Message { get; private set; }
-    public bool IsSuccess { get; private set; }
+    public NotificationKind Kind { get; private set; }
+    public bool IsSuccess => Kind == NotificationKind.Success;
 
     public event Action? OnChange;
 
-    public void ShowSuccess(string message) => Show(message, true);
+    public void ShowSuccess(string message) => Show(message, NotificationKind.Success);
 
-    public void ShowError(string message) => Show(message, false);
+    public void ShowError(string message) => Show(message, NotificationKind.Error);
+
+    public void ShowWarning(string message) => Show(message, NotificationKind.Warning);
 
     public void Clear()
     {
@@ -20,10 +29,10 @@ public class NotificationService
         OnChange?.Invoke();
     }
 
-    private void Show(string message, bool isSuccess)
+    private void Show(string message, NotificationKind kind)
     {
         Message = message;
-        IsSuccess = isSuccess;
+        Kind = kind;
         OnChange?.Invoke();
 
         // Pesan hilang setelah 5 detik.

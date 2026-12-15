@@ -1,0 +1,213 @@
+@page "/dsn/permohonan/{Id:int}"
+@inject ActiveUserService ActiveUser
+@inject KonsultasiService KonsultasiApi
+@inject NotificationService Notifier
+@inject NavigationManager Navigation
+
+<PageTitle>Detail Permohonan</PageTitle>
+
+<div class="mb-3">
+    <a class="btn btn-outline-secondary btn-sm" href="dsn/permohonan">Kembali ke Permohonan</a>
+</div>
+
+@if (isLoading)
+{
+    <div class="d-flex align-items-center gap-2 my-3">
+        <div class="spinner-border spinner-border-sm" role="status"></div>
+        <span>Memuat detail permohonan...</span>
+    </div>
+}
+else if (errorMessage is not null)
+{
+    <div class="alert alert-danger">
+        <p class="mb-2">@errorMessage</p>
+        <button class="btn btn-outline-danger btn-sm" @onclick="LoadAsync">Coba Lagi</button>
+    </div>
+}
+else if (konsultasi is not null)
+{
+    <div class="card mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Detail Permohonan #@konsultasi.KonsultasiId</h5>
+            <StatusBadge Status="@konsultasi.StatusKonsultasi" />
+        </div>
+        <div class="card-body">
+            <dl class="row mb-0">
+                <dt class="col-sm-3">NIM</dt>
+                <dd class="col-sm-9">@konsultasi.Nim</dd>
+
+                <dt class="col-sm-3">Nama Mahasiswa</dt>
+                <dd class="col-sm-9">@konsultasi.NamaMahasiswa</dd>
+
+                <dt class="col-sm-3">Jadwal</dt>
+                <dd class="col-sm-9">
+                    @konsultasi.Tanggal.ToString("dd MMM yyyy"), @konsultasi.JamMulai.ToString("HH:mm") - @konsultasi.JamSelesai.ToString("HH:mm") WIB
+                    (@konsultasi.Metode - @konsultasi.Lokasi)
+                </dd>
+
+                <dt class="col-sm-3">Tanggal Pengajuan</dt>
+                <dd class="col-sm-9">@CampusTimeHelper.ToCampusTime(konsultasi.TanggalPengajuan).ToString("dd MMM yyyy HH:mm") WIB</dd>
+
+                <dt class="col-sm-3">Topik</dt>
+                <dd class="col-sm-9">@konsultasi.Topik</dd>
+
+                <dt class="col-sm-3">Deskripsi</dt>
+                <dd class="col-sm-9">@konsultasi.Deskripsi</dd>
+
+                @if (!string.IsNullOrWhiteSpace(konsultasi.AlasanPenolakan))
+                {
+                    <dt class="col-sm-3 text-danger">Alasan Penolakan</dt>
+                    <dd class="col-sm-9 text-danger">@konsultasi.AlasanPenolakan</dd>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(konsultasi.CatatanDosen))
+                {
+                    <dt class="col-sm-3 text-success">Catatan Dosen</dt>
+                    <dd class="col-sm-9">@konsultasi.CatatanDosen</dd>
+                }
+
+                @if (konsultasi.WaktuCheckIn.HasValue)
+                {
+                    <dt class="col-sm-3">Check-in</dt>
+                    <dd class="col-sm-9">
+                        @CampusTimeHelper.ToCampusTime(konsultasi.WaktuCheckIn.Value).ToString("dd MMM yyyy HH:mm") WIB
+                        (@konsultasi.LatitudeCheckIn?.ToString("F6"), @konsultasi.LongitudeCheckIn?.ToString("F6"))
+                    </dd>
+                }
+            </dl>
+        </div>
+    </div>
+
+    @if (konsultasi.StatusKonsultasi == "Diajukan")
+    {
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            <button class="btn btn-success" @onclick="SetujuiAsync" disabled="@isProcessing">
+                @(isProcessing ? "Memproses..." : "Setujui")
+            </button>
+            <button class="btn btn-danger" @onclick="() => showTolakForm = !showTolakForm" disabled="@isProcessing">
+                Tolak
+            </button>
+        </div>
+
+        @if (showTolakForm)
+        {
+            <div class="card border-danger">
+                <div class="card-body">
+                    <h6 class="card-title text-danger">Tolak Permohonan</h6>
+                    <EditForm Model="tolakModel" OnValidSubmit="TolakAsync">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary class="text-danger" />
+
+                        <div class="mb-3">
+                            <label class="form-label" for="alasanPenolakan">Alasan Penolakan (wajib, maks. 500 karakter)</label>
+                            <InputTextArea id="alasanPenolakan" class="form-control" rows="3" @bind-Value="tolakModel.AlasanPenolakan" />
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-danger" disabled="@isProcessing">
+                                @(isProcessing ? "Mengirim..." : "Kirim Penolakan")
+                            </button>
+                            <button type="button" class="btn btn-secondary" @onclick="() => showTolakForm = false" disabled="@isProcessing">
+                                Batal
+                            </button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        }
+    }
+    else if (konsultasi.StatusKonsultasi == "Disetujui")
+    {
+        <a class="btn btn-primary" href="dsn/permohonan/@konsultasi.KonsultasiId/hasil">
+            Catat Hasil &amp; Selesaikan
+        </a>
+    }
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private KonsultasiModel? konsultasi;
+    private TolakRequestModel tolakModel = new();
+    private bool isLoading = true;
+    private bool isProcessing;
+    private bool showTolakForm;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (ActiveUser.ActiveUserType != UserRoleType.Dosen || !ActiveUser.ActiveDosenId.HasValue)
+        {
+            Notifier.ShowWarning("Silakan pilih akun Dosen terlebih dahulu.");
+            Navigation.NavigateTo("/pilih-pengguna");
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+
+        var result = await KonsultasiApi.GetByIdAsync(Id);
+        if (result.IsSuccess && result.Data is not null)
+        {
+            if (result.Data.DosenId != ActiveUser.ActiveDosenId!.Value)
+            {
+                errorMessage = "Anda hanya dapat mengakses permohonan konsultasi mahasiswa bimbingan Anda.";
+            }
+            else
+            {
+                konsultasi = result.Data;
+                tolakModel = new TolakRequestModel { DosenId = ActiveUser.ActiveDosenId.Value };
+            }
+        }
+        else
+        {
+            errorMessage = result.Message;
+        }
+
+        isLoading = false;
+    }
+
+    private async Task SetujuiAsync()
+    {
+        if (isProcessing || !ActiveUser.ActiveDosenId.HasValue) return;
+        isProcessing = true;
+
+        var result = await KonsultasiApi.SetujuiAsync(Id, ActiveUser.ActiveDosenId.Value);
+        isProcessing = false;
+
+        if (result.IsSuccess)
+        {
+            Notifier.ShowSuccess(result.Message);
+            await LoadAsync();
+        }
+        else
+        {
+            Notifier.ShowError(result.Message);
+        }
+    }
+
+    private async Task TolakAsync()
+    {
+        if (isProcessing || !ActiveUser.ActiveDosenId.HasValue) return;
+        isProcessing = true;
+
+        var result = await KonsultasiApi.TolakAsync(Id, ActiveUser.ActiveDosenId.Value, tolakModel.AlasanPenolakan);
+        isProcessing = false;
+
+        if (result.IsSuccess)
+        {
+            Notifier.ShowSuccess(result.Message);
+            showTolakForm = false;
+            await LoadAsync();
+        }
+        else
+        {
+            Notifier.ShowError(result.Message);
+        }
+    }
+}

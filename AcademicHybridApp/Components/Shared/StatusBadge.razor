@@ -1,0 +1,17 @@
+<span class="badge @BadgeClass">@Status</span>
+
+@code {
+    [Parameter, EditorRequired] public string Status { get; set; } = string.Empty;
+
+    private string BadgeClass => Status switch
+    {
+        "Tersedia" => "bg-success",
+        "Dipesan" => "bg-warning text-dark",
+        "Diajukan" => "bg-primary",
+        "Disetujui" => "bg-info text-dark",
+        "Selesai" => "bg-success",
+        "Ditolak" => "bg-danger",
+        "Dibatalkan" => "bg-secondary",
+        _ => "bg-secondary"
+    };
+}

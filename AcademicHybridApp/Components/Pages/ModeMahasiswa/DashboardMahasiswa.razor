@@ -1,0 +1,148 @@
+@page "/mhs"
+@inject ActiveUserService ActiveUser
+@inject MahasiswaService MahasiswaApi
+@inject KonsultasiService KonsultasiApi
+@inject NotificationService Notifier
+@inject NavigationManager Navigation
+
+<PageTitle>Dashboard Mahasiswa</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="mb-0">Dashboard Mahasiswa</h1>
+    <ConnectivityIndicator />
+</div>
+
+@if (isLoading)
+{
+    <div class="d-flex align-items-center gap-2 my-3">
+        <div class="spinner-border spinner-border-sm" role="status"></div>
+        <span>Memuat dashboard mahasiswa...</span>
+    </div>
+}
+else if (errorMessage is not null)
+{
+    <div class="alert alert-danger">
+        <p class="mb-2">@errorMessage</p>
+        <button class="btn btn-outline-danger btn-sm" @onclick="LoadAsync">Coba Lagi</button>
+    </div>
+}
+else if (mahasiswa is not null)
+{
+    <div class="card mb-3">
+        <div class="card-body">
+            <h5 class="card-title mb-1">@mahasiswa.NamaMahasiswa</h5>
+            <p class="text-muted mb-1">NIM: @mahasiswa.Nim | Angkatan: @mahasiswa.Angkatan</p>
+            <p class="mb-0"><strong>Dosen Wali:</strong> @mahasiswa.NamaDosenWali</p>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">Ajukan Konsultasi</h5>
+                    <p class="card-text text-muted">Lihat jadwal tersedia dari dosen wali Anda.</p>
+                    <a class="btn btn-primary" href="mhs/jadwal">Pilih Jadwal</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">Riwayat Konsultasi</h5>
+                    <p class="card-text text-muted">Pantau status permohonan dan lakukan check-in.</p>
+                    <a class="btn btn-outline-primary" href="mhs/konsultasi">Konsultasi Saya</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <h4>Konsultasi Berikutnya</h4>
+    @if (konsultasiBerikutnya is null)
+    {
+        <div class="alert alert-info">Belum ada jadwal konsultasi aktif mendatang.</div>
+    }
+    else
+    {
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <h5 class="card-title mb-0">@konsultasiBerikutnya.Topik</h5>
+                    <StatusBadge Status="@konsultasiBerikutnya.StatusKonsultasi" />
+                </div>
+                <p class="mb-1">
+                    <strong>Jadwal:</strong> @konsultasiBerikutnya.Tanggal.ToString("dd MMM yyyy"),
+                    @konsultasiBerikutnya.JamMulai.ToString("HH:mm") - @konsultasiBerikutnya.JamSelesai.ToString("HH:mm") WIB
+                </p>
+                <p class="mb-2 text-muted">@konsultasiBerikutnya.Metode - @konsultasiBerikutnya.Lokasi</p>
+                <a class="btn btn-sm btn-primary" href="mhs/konsultasi/@konsultasiBerikutnya.KonsultasiId">Lihat Detail</a>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private MahasiswaModel? mahasiswa;
+    private KonsultasiModel? konsultasiBerikutnya;
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (ActiveUser.ActiveUserType != UserRoleType.Mahasiswa || !ActiveUser.ActiveMahasiswaId.HasValue)
+        {
+            Notifier.ShowWarning("Silakan pilih akun Mahasiswa terlebih dahulu.");
+            Navigation.NavigateTo("/pilih-pengguna");
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (!ActiveUser.ActiveMahasiswaId.HasValue) return;
+
+        isLoading = true;
+        errorMessage = null;
+        var mhsId = ActiveUser.ActiveMahasiswaId.Value;
+
+        var mhsTask = MahasiswaApi.GetByIdAsync(mhsId);
+        var konsultasiTask = KonsultasiApi.GetByMahasiswaAsync(mhsId);
+        await Task.WhenAll(mhsTask, konsultasiTask);
+
+        if (mhsTask.Result.StatusCode == 404)
+        {
+            ActiveUser.Clear();
+            Notifier.ShowWarning("Data mahasiswa aktif tidak ditemukan. Silakan pilih pengguna kembali.");
+            Navigation.NavigateTo("/pilih-pengguna");
+            return;
+        }
+
+        if (!mhsTask.Result.IsSuccess)
+        {
+            errorMessage = mhsTask.Result.Message;
+            isLoading = false;
+            return;
+        }
+
+        mahasiswa = mhsTask.Result.Data;
+
+        if (!konsultasiTask.Result.IsSuccess)
+        {
+            errorMessage = konsultasiTask.Result.Message;
+            isLoading = false;
+            return;
+        }
+
+        var nowKampus = CampusTimeHelper.GetCampusNow();
+        konsultasiBerikutnya = (konsultasiTask.Result.Data ?? [])
+            .Where(k => k.StatusKonsultasi is "Diajukan" or "Disetujui")
+            .Where(k => k.Tanggal.ToDateTime(k.JamSelesai) >= nowKampus)
+            .OrderBy(k => k.Tanggal)
+            .ThenBy(k => k.JamMulai)
+            .FirstOrDefault();
+
+        isLoading = false;
+    }
+}

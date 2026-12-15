@@ -1,0 +1,131 @@
+@page "/dsn/permohonan"
+@inject ActiveUserService ActiveUser
+@inject KonsultasiService KonsultasiApi
+@inject NotificationService Notifier
+@inject NavigationManager Navigation
+
+<PageTitle>Permohonan Konsultasi</PageTitle>
+
+<h1>Permohonan Konsultasi Mahasiswa</h1>
+
+<div class="row g-2 align-items-center mb-3">
+    <div class="col-auto">
+        <label class="col-form-label" for="filterStatus">Filter Status:</label>
+    </div>
+    <div class="col-auto">
+        <select id="filterStatus" class="form-select" @bind="selectedStatus">
+            <option value="">Semua</option>
+            <option value="Diajukan">Diajukan</option>
+            <option value="Disetujui">Disetujui</option>
+            <option value="Selesai">Selesai</option>
+            <option value="Ditolak">Ditolak</option>
+            <option value="Dibatalkan">Dibatalkan</option>
+        </select>
+    </div>
+</div>
+
+@if (isLoading)
+{
+    <div class="d-flex align-items-center gap-2 my-3">
+        <div class="spinner-border spinner-border-sm" role="status"></div>
+        <span>Memuat permohonan konsultasi...</span>
+    </div>
+}
+else if (errorMessage is not null)
+{
+    <div class="alert alert-danger">
+        <p class="mb-2">@errorMessage</p>
+        <button class="btn btn-outline-danger btn-sm" @onclick="LoadAsync">Coba Lagi</button>
+    </div>
+}
+else if (!FilteredList.Any())
+{
+    <div class="alert alert-info">Tidak ada data permohonan konsultasi untuk filter ini.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead>
+                <tr>
+                    <th>Mahasiswa</th>
+                    <th>Jadwal</th>
+                    <th>Topik</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var k in FilteredList)
+                {
+                    <tr>
+                        <td>
+                            <div><strong>@k.NamaMahasiswa</strong></div>
+                            <small class="text-muted">@k.Nim</small>
+                        </td>
+                        <td>
+                            <div>@k.Tanggal.ToString("dd MMM yyyy")</div>
+                            <small class="text-muted">@k.JamMulai.ToString("HH:mm") - @k.JamSelesai.ToString("HH:mm") (@k.Metode)</small>
+                        </td>
+                        <td>@k.Topik</td>
+                        <td><StatusBadge Status="@k.StatusKonsultasi" /></td>
+                        <td>
+                            <a class="btn btn-sm btn-outline-primary" href="dsn/permohonan/@k.KonsultasiId">Detail</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private List<KonsultasiModel> konsultasiList = new();
+    private string selectedStatus = string.Empty;
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    private IEnumerable<KonsultasiModel> FilteredList => string.IsNullOrWhiteSpace(selectedStatus)
+        ? konsultasiList
+        : konsultasiList.Where(k => k.StatusKonsultasi == selectedStatus);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (ActiveUser.ActiveUserType != UserRoleType.Dosen || !ActiveUser.ActiveDosenId.HasValue)
+        {
+            Notifier.ShowWarning("Silakan pilih akun Dosen terlebih dahulu.");
+            Navigation.NavigateTo("/pilih-pengguna");
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (!ActiveUser.ActiveDosenId.HasValue) return;
+
+        isLoading = true;
+        errorMessage = null;
+
+        var result = await KonsultasiApi.GetByDosenAsync(ActiveUser.ActiveDosenId.Value);
+        if (result.StatusCode == 404)
+        {
+            ActiveUser.Clear();
+            Notifier.ShowWarning("Data dosen tidak ditemukan. Silakan pilih pengguna kembali.");
+            Navigation.NavigateTo("/pilih-pengguna");
+            return;
+        }
+
+        if (result.IsSuccess && result.Data is not null)
+        {
+            konsultasiList = result.Data;
+        }
+        else
+        {
+            errorMessage = result.Message;
+        }
+
+        isLoading = false;
+    }
+}

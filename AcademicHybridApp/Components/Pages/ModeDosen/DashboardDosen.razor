@@ -1,0 +1,170 @@
+@page "/dsn"
+@inject ActiveUserService ActiveUser
+@inject DosenService DosenApi
+@inject JadwalKonsultasiService JadwalApi
+@inject KonsultasiService KonsultasiApi
+@inject NotificationService Notifier
+@inject NavigationManager Navigation
+
+<PageTitle>Dashboard Dosen</PageTitle>
+
+<h1>Dashboard Dosen</h1>
+
+@if (isLoading)
+{
+    <div class="d-flex align-items-center gap-2 my-3">
+        <div class="spinner-border spinner-border-sm" role="status"></div>
+        <span>Memuat dashboard dosen...</span>
+    </div>
+}
+else if (errorMessage is not null)
+{
+    <div class="alert alert-danger">
+        <p class="mb-2">@errorMessage</p>
+        <button class="btn btn-outline-danger btn-sm" @onclick="LoadAsync">Coba Lagi</button>
+    </div>
+}
+else if (dosen is not null)
+{
+    <div class="card mb-3">
+        <div class="card-body">
+            <h5 class="card-title mb-1">@dosen.NamaDosen</h5>
+            <p class="text-muted mb-0">NIDN: @dosen.Nidn | Prodi: @dosen.Prodi</p>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">Permohonan Menunggu</h5>
+                    <p class="display-6 mb-1">@jumlahDiajukan</p>
+                    <p class="card-text text-muted">Permohonan konsultasi berstatus Diajukan.</p>
+                    <a class="btn btn-primary" href="dsn/permohonan">Kelola Permohonan</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">Jadwal Mendatang</h5>
+                    <p class="display-6 mb-1">@jadwalMendatang.Count</p>
+                    <p class="card-text text-muted">Jadwal konsultasi yang belum dimulai.</p>
+                    <a class="btn btn-primary" href="dsn/jadwal">Kelola Jadwal Saya</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <h4>Jadwal Mendatang</h4>
+    @if (jadwalMendatang.Count == 0)
+    {
+        <div class="alert alert-info">Belum ada jadwal mendatang.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Tanggal</th>
+                        <th>Waktu</th>
+                        <th>Metode</th>
+                        <th>Lokasi</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var j in jadwalMendatang)
+                    {
+                        <tr>
+                            <td>@j.Tanggal.ToString("dd MMM yyyy")</td>
+                            <td>@j.JamMulai.ToString("HH:mm") - @j.JamSelesai.ToString("HH:mm")</td>
+                            <td>@j.Metode</td>
+                            <td>@j.Lokasi</td>
+                            <td><StatusBadge Status="@j.StatusJadwal" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+@code {
+    private DosenModel? dosen;
+    private List<JadwalKonsultasiModel> jadwalMendatang = new();
+    private int jumlahDiajukan;
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (ActiveUser.ActiveUserType != UserRoleType.Dosen || !ActiveUser.ActiveDosenId.HasValue)
+        {
+            Notifier.ShowWarning("Silakan pilih akun Dosen terlebih dahulu.");
+            Navigation.NavigateTo("/pilih-pengguna");
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (!ActiveUser.ActiveDosenId.HasValue) return;
+
+        isLoading = true;
+        errorMessage = null;
+        var dosenId = ActiveUser.ActiveDosenId.Value;
+
+        var dosenTask = DosenApi.GetByIdAsync(dosenId);
+        var jadwalTask = JadwalApi.GetByDosenAsync(dosenId);
+        var konsultasiTask = KonsultasiApi.GetByDosenAsync(dosenId);
+
+        await Task.WhenAll(dosenTask, jadwalTask, konsultasiTask);
+
+        if (dosenTask.Result.StatusCode == 404)
+        {
+            ActiveUser.Clear();
+            Notifier.ShowWarning("Data dosen aktif tidak ditemukan. Silakan pilih pengguna kembali.");
+            Navigation.NavigateTo("/pilih-pengguna");
+            return;
+        }
+
+        if (!dosenTask.Result.IsSuccess)
+        {
+            errorMessage = dosenTask.Result.Message;
+            isLoading = false;
+            return;
+        }
+
+        dosen = dosenTask.Result.Data;
+
+        if (!jadwalTask.Result.IsSuccess)
+        {
+            errorMessage = jadwalTask.Result.Message;
+            isLoading = false;
+            return;
+        }
+
+        if (!konsultasiTask.Result.IsSuccess)
+        {
+            errorMessage = konsultasiTask.Result.Message;
+            isLoading = false;
+            return;
+        }
+
+        var nowKampus = CampusTimeHelper.GetCampusNow();
+        jadwalMendatang = (jadwalTask.Result.Data ?? [])
+            .Where(j => j.Tanggal.ToDateTime(j.JamMulai) > nowKampus && j.StatusJadwal != "Dibatalkan")
+            .OrderBy(j => j.Tanggal)
+            .ThenBy(j => j.JamMulai)
+            .ToList();
+
+        jumlahDiajukan = (konsultasiTask.Result.Data ?? [])
+            .Count(k => k.StatusKonsultasi == "Diajukan");
+
+        isLoading = false;
+    }
+}

@@ -1,0 +1,161 @@
+@page "/pilih-pengguna"
+@inject DosenService DosenApi
+@inject MahasiswaService MahasiswaApi
+@inject ActiveUserService ActiveUser
+@inject NotificationService Notifier
+@inject NavigationManager Navigation
+
+<PageTitle>Pilih Pengguna</PageTitle>
+
+<h1>Pilih Pengguna (Mode Demo)</h1>
+<p class="text-muted">
+    Mode Demo digunakan untuk beralih peran antara Petugas Akademik, Dosen, dan Mahasiswa tanpa login penuh.
+</p>
+
+@if (isLoading)
+{
+    <div class="d-flex align-items-center gap-2 my-3">
+        <div class="spinner-border spinner-border-sm" role="status"></div>
+        <span>Memuat daftar dosen dan mahasiswa...</span>
+    </div>
+}
+else if (errorMessage is not null)
+{
+    <div class="alert alert-danger">
+        <p class="mb-2">@errorMessage</p>
+        <button class="btn btn-outline-danger btn-sm" @onclick="LoadDataAsync">Coba Lagi</button>
+    </div>
+}
+
+<div class="row g-3 mt-1">
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body d-flex flex-column">
+                <h5 class="card-title">Petugas Akademik</h5>
+                <p class="card-text text-muted flex-grow-1">
+                    Mengelola data master Dosen dan Mahasiswa (CRUD UTS).
+                </p>
+                <button class="btn btn-primary w-100" @onclick="PilihPetugas">
+                    Masuk sebagai Petugas
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body d-flex flex-column">
+                <h5 class="card-title">Dosen</h5>
+                <p class="card-text text-muted">
+                    Kelola jadwal konsultasi dan proses permohonan mahasiswa bimbingan.
+                </p>
+                <div class="mb-3 flex-grow-1">
+                    <label class="form-label" for="selectDosen">Pilih Dosen</label>
+                    <select id="selectDosen" class="form-select" @bind="selectedDosenId" disabled="@(dosenList.Count == 0)">
+                        <option value="0">-- Pilih Dosen --</option>
+                        @foreach (var d in dosenList)
+                        {
+                            <option value="@d.DosenId">@d.NamaDosen (@d.Nidn)</option>
+                        }
+                    </select>
+                </div>
+                <button class="btn btn-primary w-100" @onclick="PilihDosen" disabled="@(selectedDosenId <= 0)">
+                    Masuk sebagai Dosen
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body d-flex flex-column">
+                <h5 class="card-title">Mahasiswa</h5>
+                <p class="card-text text-muted">
+                    Ajukan konsultasi perwalian, pantau status, dan lakukan check-in kehadiran.
+                </p>
+                <div class="mb-3 flex-grow-1">
+                    <label class="form-label" for="selectMahasiswa">Pilih Mahasiswa</label>
+                    <select id="selectMahasiswa" class="form-select" @bind="selectedMahasiswaId" disabled="@(mahasiswaList.Count == 0)">
+                        <option value="0">-- Pilih Mahasiswa --</option>
+                        @foreach (var m in mahasiswaList)
+                        {
+                            <option value="@m.MahasiswaId">@m.NamaMahasiswa (@m.Nim)</option>
+                        }
+                    </select>
+                </div>
+                <button class="btn btn-primary w-100" @onclick="PilihMahasiswa" disabled="@(selectedMahasiswaId <= 0)">
+                    Masuk sebagai Mahasiswa
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<DosenModel> dosenList = new();
+    private List<MahasiswaModel> mahasiswaList = new();
+    private int selectedDosenId;
+    private int selectedMahasiswaId;
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        selectedDosenId = ActiveUser.ActiveDosenId ?? 0;
+        selectedMahasiswaId = ActiveUser.ActiveMahasiswaId ?? 0;
+        await LoadDataAsync();
+    }
+
+    private async Task LoadDataAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+
+        var dosenTask = DosenApi.GetAllAsync();
+        var mhsTask = MahasiswaApi.GetAllAsync();
+        await Task.WhenAll(dosenTask, mhsTask);
+
+        if (dosenTask.Result.IsSuccess && dosenTask.Result.Data is not null)
+        {
+            dosenList = dosenTask.Result.Data;
+        }
+        else
+        {
+            errorMessage = dosenTask.Result.Message;
+        }
+
+        if (mhsTask.Result.IsSuccess && mhsTask.Result.Data is not null)
+        {
+            mahasiswaList = mhsTask.Result.Data;
+        }
+        else if (errorMessage is null)
+        {
+            errorMessage = mhsTask.Result.Message;
+        }
+
+        isLoading = false;
+    }
+
+    private void PilihPetugas()
+    {
+        ActiveUser.SetPetugas();
+        Notifier.ShowSuccess("Masuk sebagai Petugas Akademik.");
+        Navigation.NavigateTo("/");
+    }
+
+    private void PilihDosen()
+    {
+        if (selectedDosenId <= 0) return;
+        ActiveUser.SetDosen(selectedDosenId);
+        Notifier.ShowSuccess("Berhasil masuk ke Mode Dosen.");
+        Navigation.NavigateTo("/dsn");
+    }
+
+    private void PilihMahasiswa()
+    {
+        if (selectedMahasiswaId <= 0) return;
+        ActiveUser.SetMahasiswa(selectedMahasiswaId);
+        Notifier.ShowSuccess("Berhasil masuk ke Mode Mahasiswa.");
+        Navigation.NavigateTo("/mhs");
+    }
+}

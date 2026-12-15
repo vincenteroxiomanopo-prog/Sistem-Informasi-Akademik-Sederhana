@@ -1,0 +1,130 @@
+@page "/mhs/ajukan/{JadwalId:int}"
+@inject ActiveUserService ActiveUser
+@inject JadwalKonsultasiService JadwalApi
+@inject KonsultasiService KonsultasiApi
+@inject NotificationService Notifier
+@inject NavigationManager Navigation
+
+<PageTitle>Ajukan Konsultasi</PageTitle>
+
+<div class="mb-3">
+    <a class="btn btn-outline-secondary btn-sm" href="mhs/jadwal">Kembali ke Pilih Jadwal</a>
+</div>
+
+<h1>Ajukan Konsultasi</h1>
+
+@if (isLoading)
+{
+    <div class="d-flex align-items-center gap-2 my-3">
+        <div class="spinner-border spinner-border-sm" role="status"></div>
+        <span>Memuat ringkasan jadwal...</span>
+    </div>
+}
+else if (errorMessage is not null)
+{
+    <div class="alert alert-danger">
+        <p class="mb-2">@errorMessage</p>
+        <button class="btn btn-outline-danger btn-sm" @onclick="LoadAsync">Coba Lagi</button>
+    </div>
+}
+else if (jadwal is not null)
+{
+    <div class="card mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <strong>Ringkasan Jadwal</strong>
+            <StatusBadge Status="@jadwal.StatusJadwal" />
+        </div>
+        <div class="card-body">
+            <p class="mb-1"><strong>Dosen:</strong> @jadwal.NamaDosen</p>
+            <p class="mb-1">
+                <strong>Waktu:</strong> @jadwal.Tanggal.ToString("dd MMM yyyy"),
+                @jadwal.JamMulai.ToString("HH:mm") - @jadwal.JamSelesai.ToString("HH:mm") WIB
+            </p>
+            <p class="mb-0"><strong>Metode / Lokasi:</strong> @jadwal.Metode - @jadwal.Lokasi</p>
+        </div>
+    </div>
+
+    <EditForm Model="model" OnValidSubmit="HandleSubmitAsync">
+        <DataAnnotationsValidator />
+        <ValidationSummary class="text-danger" />
+
+        <div class="mb-3">
+            <label class="form-label" for="topik">Topik Konsultasi (maks. 150 karakter)</label>
+            <InputText id="topik" class="form-control" @bind-Value="model.Topik" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="deskripsi">Deskripsi Permasalahan (maks. 1000 karakter)</label>
+            <InputTextArea id="deskripsi" class="form-control" rows="4" @bind-Value="model.Deskripsi" />
+            <div class="form-text">@model.Deskripsi.Length / 1000 karakter</div>
+        </div>
+
+        <button type="submit" class="btn btn-primary" disabled="@isSubmitting">
+            @(isSubmitting ? "Mengajukan..." : "Ajukan Konsultasi")
+        </button>
+    </EditForm>
+}
+
+@code {
+    [Parameter] public int JadwalId { get; set; }
+
+    private JadwalKonsultasiModel? jadwal;
+    private KonsultasiCreateRequestModel model = new();
+    private bool isLoading = true;
+    private bool isSubmitting;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (ActiveUser.ActiveUserType != UserRoleType.Mahasiswa || !ActiveUser.ActiveMahasiswaId.HasValue)
+        {
+            Notifier.ShowWarning("Silakan pilih akun Mahasiswa terlebih dahulu.");
+            Navigation.NavigateTo("/pilih-pengguna");
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+
+        var result = await JadwalApi.GetByIdAsync(JadwalId);
+        if (result.IsSuccess && result.Data is not null)
+        {
+            jadwal = result.Data;
+            model = new KonsultasiCreateRequestModel
+            {
+                JadwalKonsultasiId = JadwalId,
+                MahasiswaId = ActiveUser.ActiveMahasiswaId!.Value
+            };
+        }
+        else
+        {
+            errorMessage = result.Message;
+        }
+
+        isLoading = false;
+    }
+
+    private async Task HandleSubmitAsync()
+    {
+        if (isSubmitting) return;
+        isSubmitting = true;
+
+        var result = await KonsultasiApi.CreateAsync(model);
+        isSubmitting = false;
+
+        if (result.IsSuccess && result.Data is not null)
+        {
+            Notifier.ShowSuccess(result.Message);
+            Navigation.NavigateTo($"/mhs/konsultasi/{result.Data.KonsultasiId}");
+        }
+        else
+        {
+            Notifier.ShowError(result.Message);
+        }
+    }
+}

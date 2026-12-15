@@ -26,6 +26,10 @@ namespace AcademicHybridApp
             // Service yang akan dipakai oleh Blazor
             builder.Services.AddTransient<DosenService>();
             builder.Services.AddTransient<MahasiswaService>();
+            builder.Services.AddTransient<JadwalKonsultasiService>();
+            builder.Services.AddTransient<KonsultasiService>();
+            builder.Services.AddTransient<LocationService>();
+            builder.Services.AddSingleton<ActiveUserService>();
             builder.Services.AddSingleton<NotificationService>();
 
 #if DEBUG

@@ -8,14 +8,15 @@
     </div>
 
     <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
+        <div class="top-row px-4 d-flex justify-content-between align-items-center">
+            <ConnectivityIndicator />
+            <a href="pilih-pengguna">Ganti Pengguna</a>
         </div>
 
         <article class="content px-4">
             @if (Notifier.Message is not null)
             {
-                <div class="alert @(Notifier.IsSuccess ? "alert-success" : "alert-danger") alert-dismissible" role="alert">
+                <div class="alert @AlertClass alert-dismissible" role="alert">
                     @Notifier.Message
                     <button type="button" class="btn-close" aria-label="Tutup" @onclick="Notifier.Clear"></button>
                 </div>
@@ -27,6 +28,13 @@
 </div>
 
 @code {
+    private string AlertClass => Notifier.Kind switch
+    {
+        NotificationKind.Success => "alert-success",
+        NotificationKind.Warning => "alert-warning",
+        _ => "alert-danger"
+    };
+
     protected override void OnInitialized()
     {
         Notifier.OnChange += OnNotificationChanged;

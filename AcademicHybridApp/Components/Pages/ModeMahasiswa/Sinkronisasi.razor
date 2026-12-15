@@ -1,0 +1,26 @@
+@page "/mhs/sinkronisasi"
+@inject ActiveUserService ActiveUser
+@inject NotificationService Notifier
+@inject NavigationManager Navigation
+
+<PageTitle>Sinkronisasi</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="mb-0">Sinkronisasi Data Offline</h1>
+    <ConnectivityIndicator />
+</div>
+
+<div class="alert alert-info">
+    Halaman Sinkronisasi disiapkan untuk Gerbang 4 (sinkronisasi antrean draft dan check-in pending ke server).
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        if (ActiveUser.ActiveUserType != UserRoleType.Mahasiswa || !ActiveUser.ActiveMahasiswaId.HasValue)
+        {
+            Notifier.ShowWarning("Silakan pilih akun Mahasiswa terlebih dahulu.");
+            Navigation.NavigateTo("/pilih-pengguna");
+        }
+    }
+}

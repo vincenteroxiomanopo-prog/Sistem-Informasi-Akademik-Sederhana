@@ -1,0 +1,125 @@
+@page "/mhs/jadwal"
+@inject ActiveUserService ActiveUser
+@inject MahasiswaService MahasiswaApi
+@inject JadwalKonsultasiService JadwalApi
+@inject NotificationService Notifier
+@inject NavigationManager Navigation
+
+<PageTitle>Pilih Jadwal Konsultasi</PageTitle>
+
+<h1>Pilih Jadwal Konsultasi</h1>
+
+@if (mahasiswa is not null)
+{
+    <p class="text-muted">Menampilkan jadwal tersedia dari dosen wali: <strong>@mahasiswa.NamaDosenWali</strong></p>
+}
+
+@if (isLoading)
+{
+    <div class="d-flex align-items-center gap-2 my-3">
+        <div class="spinner-border spinner-border-sm" role="status"></div>
+        <span>Memuat jadwal tersedia...</span>
+    </div>
+}
+else if (errorMessage is not null)
+{
+    <div class="alert alert-danger">
+        <p class="mb-2">@errorMessage</p>
+        <button class="btn btn-outline-danger btn-sm" @onclick="LoadAsync">Coba Lagi</button>
+    </div>
+}
+else if (jadwalList.Count == 0)
+{
+    <div class="alert alert-info">Saat ini belum ada jadwal konsultasi yang tersedia dari dosen wali Anda.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead>
+                <tr>
+                    <th>Tanggal</th>
+                    <th>Waktu</th>
+                    <th>Metode</th>
+                    <th>Lokasi / Tautan</th>
+                    <th>Keterangan</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var j in jadwalList)
+                {
+                    <tr>
+                        <td>@j.Tanggal.ToString("dd MMM yyyy")</td>
+                        <td>@j.JamMulai.ToString("HH:mm") - @j.JamSelesai.ToString("HH:mm") WIB</td>
+                        <td>@j.Metode</td>
+                        <td>@j.Lokasi</td>
+                        <td>@(string.IsNullOrWhiteSpace(j.Keterangan) ? "-" : j.Keterangan)</td>
+                        <td><StatusBadge Status="@j.StatusJadwal" /></td>
+                        <td>
+                            <a class="btn btn-sm btn-primary" href="mhs/ajukan/@j.JadwalKonsultasiId">Ajukan</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private MahasiswaModel? mahasiswa;
+    private List<JadwalKonsultasiModel> jadwalList = new();
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (ActiveUser.ActiveUserType != UserRoleType.Mahasiswa || !ActiveUser.ActiveMahasiswaId.HasValue)
+        {
+            Notifier.ShowWarning("Silakan pilih akun Mahasiswa terlebih dahulu.");
+            Navigation.NavigateTo("/pilih-pengguna");
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (!ActiveUser.ActiveMahasiswaId.HasValue) return;
+
+        isLoading = true;
+        errorMessage = null;
+
+        var mhsResult = await MahasiswaApi.GetByIdAsync(ActiveUser.ActiveMahasiswaId.Value);
+        if (mhsResult.StatusCode == 404)
+        {
+            ActiveUser.Clear();
+            Notifier.ShowWarning("Data mahasiswa tidak ditemukan. Silakan pilih pengguna kembali.");
+            Navigation.NavigateTo("/pilih-pengguna");
+            return;
+        }
+
+        if (!mhsResult.IsSuccess || mhsResult.Data is null)
+        {
+            errorMessage = mhsResult.Message;
+            isLoading = false;
+            return;
+        }
+
+        mahasiswa = mhsResult.Data;
+
+        var jadwalResult = await JadwalApi.GetTersediaByDosenAsync(mahasiswa.DosenId);
+        if (jadwalResult.IsSuccess && jadwalResult.Data is not null)
+        {
+            jadwalList = jadwalResult.Data;
+        }
+        else
+        {
+            errorMessage = jadwalResult.Message;
+        }
+
+        isLoading = false;
+    }
+}

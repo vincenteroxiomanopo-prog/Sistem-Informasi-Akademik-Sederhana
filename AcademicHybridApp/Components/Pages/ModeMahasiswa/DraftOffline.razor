@@ -1,0 +1,26 @@
+@page "/mhs/draft"
+@inject ActiveUserService ActiveUser
+@inject NotificationService Notifier
+@inject NavigationManager Navigation
+
+<PageTitle>Draft Offline</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="mb-0">Draft Offline</h1>
+    <ConnectivityIndicator />
+</div>
+
+<div class="alert alert-info">
+    Halaman Draft Offline disiapkan untuk Gerbang 4 (penyimpanan SQLite lokal dan antrean pengajuan/check-in offline).
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        if (ActiveUser.ActiveUserType != UserRoleType.Mahasiswa || !ActiveUser.ActiveMahasiswaId.HasValue)
+        {
+            Notifier.ShowWarning("Silakan pilih akun Mahasiswa terlebih dahulu.");
+            Navigation.NavigateTo("/pilih-pengguna");
+        }
+    }
+}

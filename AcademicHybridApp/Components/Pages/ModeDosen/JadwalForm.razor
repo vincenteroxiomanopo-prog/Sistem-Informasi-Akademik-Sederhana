@@ -1,0 +1,193 @@
+@page "/dsn/jadwal/tambah"
+@page "/dsn/jadwal/edit/{Id:int}"
+@inject ActiveUserService ActiveUser
+@inject JadwalKonsultasiService JadwalApi
+@inject NotificationService Notifier
+@inject NavigationManager Navigation
+
+<PageTitle>@(IsEdit ? "Edit Jadwal" : "Tambah Jadwal")</PageTitle>
+
+<h1>@(IsEdit ? "Edit Jadwal Konsultasi" : "Tambah Jadwal Konsultasi")</h1>
+
+@if (isLoading)
+{
+    <div class="d-flex align-items-center gap-2 my-3">
+        <div class="spinner-border spinner-border-sm" role="status"></div>
+        <span>Memuat data jadwal...</span>
+    </div>
+}
+else if (errorMessage is not null)
+{
+    <div class="alert alert-danger">
+        <p class="mb-2">@errorMessage</p>
+        <a class="btn btn-secondary btn-sm" href="dsn/jadwal">Kembali</a>
+    </div>
+}
+else
+{
+    <EditForm Model="model" OnValidSubmit="HandleSubmitAsync">
+        <DataAnnotationsValidator />
+        <ValidationSummary class="text-danger" />
+
+        <div class="mb-3">
+            <label class="form-label" for="tanggal">Tanggal</label>
+            <InputDate id="tanggal" class="form-control" @bind-Value="model.Tanggal" />
+        </div>
+
+        <div class="row g-3 mb-3">
+            <div class="col-sm-6">
+                <label class="form-label" for="jamMulai">Jam Mulai</label>
+                <input id="jamMulai" type="time" class="form-control"
+                       value="@model.JamMulai.ToString("HH:mm")"
+                       @onchange="OnJamMulaiChanged" />
+            </div>
+            <div class="col-sm-6">
+                <label class="form-label" for="jamSelesai">Jam Selesai</label>
+                <input id="jamSelesai" type="time" class="form-control"
+                       value="@model.JamSelesai.ToString("HH:mm")"
+                       @onchange="OnJamSelesaiChanged" />
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="metode">Metode</label>
+            <InputSelect id="metode" class="form-select" @bind-Value="model.Metode">
+                <option value="TatapMuka">TatapMuka</option>
+                <option value="Online">Online</option>
+            </InputSelect>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="lokasi">Lokasi / Tautan</label>
+            <InputText id="lokasi" class="form-control" @bind-Value="model.Lokasi" placeholder="Misal: Ruang Dosen 204 atau tautan Zoom/Meet" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="keterangan">Keterangan (Opsional)</label>
+            <InputTextArea id="keterangan" class="form-control" rows="2" @bind-Value="model.Keterangan" />
+        </div>
+
+        @if (IsEdit)
+        {
+            <div class="mb-3">
+                <label class="form-label" for="statusJadwal">Status Jadwal</label>
+                <InputSelect id="statusJadwal" class="form-select" @bind-Value="model.StatusJadwal">
+                    <option value="Tersedia">Tersedia</option>
+                    <option value="Dibatalkan">Dibatalkan</option>
+                </InputSelect>
+            </div>
+        }
+
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary" disabled="@isSubmitting">
+                @(isSubmitting ? "Menyimpan..." : "Simpan")
+            </button>
+            <a class="btn btn-secondary" href="dsn/jadwal">Batal</a>
+        </div>
+    </EditForm>
+}
+
+@code {
+    [Parameter] public int? Id { get; set; }
+
+    private bool IsEdit => Id.HasValue;
+    private JadwalKonsultasiRequestModel model = new();
+    private bool isLoading;
+    private bool isSubmitting;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (ActiveUser.ActiveUserType != UserRoleType.Dosen || !ActiveUser.ActiveDosenId.HasValue)
+        {
+            Notifier.ShowWarning("Silakan pilih akun Dosen terlebih dahulu.");
+            Navigation.NavigateTo("/pilih-pengguna");
+            return;
+        }
+
+        model.DosenId = ActiveUser.ActiveDosenId.Value;
+
+        if (IsEdit)
+        {
+            isLoading = true;
+            var result = await JadwalApi.GetByIdAsync(Id!.Value);
+            if (!result.IsSuccess || result.Data is null)
+            {
+                errorMessage = result.Message;
+            }
+            else if (result.Data.DosenId != ActiveUser.ActiveDosenId.Value)
+            {
+                errorMessage = "Anda hanya dapat mengubah jadwal milik sendiri.";
+            }
+            else
+            {
+                var j = result.Data;
+                model = new JadwalKonsultasiRequestModel
+                {
+                    DosenId = j.DosenId,
+                    Tanggal = j.Tanggal,
+                    JamMulai = j.JamMulai,
+                    JamSelesai = j.JamSelesai,
+                    Metode = j.Metode,
+                    Lokasi = j.Lokasi,
+                    Keterangan = j.Keterangan,
+                    StatusJadwal = j.StatusJadwal == "Dipesan" ? "Tersedia" : j.StatusJadwal
+                };
+            }
+            isLoading = false;
+        }
+    }
+
+    private void OnJamMulaiChanged(ChangeEventArgs e)
+    {
+        if (TimeOnly.TryParse(e.Value?.ToString(), out var parsed))
+        {
+            model.JamMulai = parsed;
+        }
+    }
+
+    private void OnJamSelesaiChanged(ChangeEventArgs e)
+    {
+        if (TimeOnly.TryParse(e.Value?.ToString(), out var parsed))
+        {
+            model.JamSelesai = parsed;
+        }
+    }
+
+    private async Task HandleSubmitAsync()
+    {
+        if (isSubmitting) return;
+        isSubmitting = true;
+
+        if (IsEdit)
+        {
+            var result = await JadwalApi.UpdateAsync(Id!.Value, model);
+            isSubmitting = false;
+
+            if (result.IsSuccess)
+            {
+                Notifier.ShowSuccess(result.Message);
+                Navigation.NavigateTo("/dsn/jadwal");
+            }
+            else
+            {
+                Notifier.ShowError(result.Message);
+            }
+        }
+        else
+        {
+            var result = await JadwalApi.CreateAsync(model);
+            isSubmitting = false;
+
+            if (result.IsSuccess)
+            {
+                Notifier.ShowSuccess(result.Message);
+                Navigation.NavigateTo("/dsn/jadwal");
+            }
+            else
+            {
+                Notifier.ShowError(result.Message);
+            }
+        }
+    }
+}

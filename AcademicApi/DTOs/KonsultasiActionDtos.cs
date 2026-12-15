@@ -33,3 +33,15 @@ public class BatalkanRequestDto
     [Range(1, int.MaxValue, ErrorMessage = "Mahasiswa wajib diisi.")]
     public int MahasiswaId { get; set; }
 }
+
+public class CheckInRequestDto
+{
+    [Required(ErrorMessage = "Waktu check-in wajib diisi.")]
+    public DateTimeOffset WaktuCheckIn { get; set; }
+
+    public double Latitude { get; set; }
+
+    public double Longitude { get; set; }
+
+    public double? AkurasiLokasi { get; set; }
+}

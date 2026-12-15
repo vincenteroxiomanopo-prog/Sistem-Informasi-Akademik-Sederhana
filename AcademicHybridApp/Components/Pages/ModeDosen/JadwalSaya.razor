@@ -1,0 +1,162 @@
+@page "/dsn/jadwal"
+@inject ActiveUserService ActiveUser
+@inject JadwalKonsultasiService JadwalApi
+@inject NotificationService Notifier
+@inject NavigationManager Navigation
+
+<PageTitle>Jadwal Saya</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="mb-0">Jadwal Konsultasi Saya</h1>
+    <a class="btn btn-primary" href="dsn/jadwal/tambah">Tambah Jadwal</a>
+</div>
+
+@if (isLoading)
+{
+    <div class="d-flex align-items-center gap-2 my-3">
+        <div class="spinner-border spinner-border-sm" role="status"></div>
+        <span>Memuat daftar jadwal...</span>
+    </div>
+}
+else if (errorMessage is not null)
+{
+    <div class="alert alert-danger">
+        <p class="mb-2">@errorMessage</p>
+        <button class="btn btn-outline-danger btn-sm" @onclick="LoadAsync">Coba Lagi</button>
+    </div>
+}
+else if (jadwalList.Count == 0)
+{
+    <div class="alert alert-info">Belum ada jadwal konsultasi. Silakan tambahkan jadwal baru.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead>
+                <tr>
+                    <th>Tanggal</th>
+                    <th>Waktu</th>
+                    <th>Metode</th>
+                    <th>Lokasi / Tautan</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var j in jadwalList)
+                {
+                    var terkunci = j.StatusJadwal == "Dipesan";
+                    <tr>
+                        <td>@j.Tanggal.ToString("dd MMM yyyy")</td>
+                        <td>@j.JamMulai.ToString("HH:mm") - @j.JamSelesai.ToString("HH:mm")</td>
+                        <td>@j.Metode</td>
+                        <td>@j.Lokasi</td>
+                        <td><StatusBadge Status="@j.StatusJadwal" /></td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                @if (terkunci)
+                                {
+                                    <button class="btn btn-sm btn-outline-secondary" disabled title="Jadwal sedang dipilih mahasiswa">Edit</button>
+                                    <button class="btn btn-sm btn-outline-secondary" disabled title="Jadwal sedang dipilih mahasiswa">Hapus</button>
+                                }
+                                else
+                                {
+                                    <a class="btn btn-sm btn-outline-primary" href="dsn/jadwal/edit/@j.JadwalKonsultasiId">Edit</a>
+                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => AskDelete(j)">Hapus</button>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+<ConfirmDialog IsVisible="@(jadwalToDelete is not null)"
+               Title="Konfirmasi Hapus Jadwal"
+               Message="@DeleteMessage"
+               ConfirmText="Ya, hapus"
+               BusyText="Menghapus..."
+               IsBusy="@isDeleting"
+               OnConfirm="ConfirmDeleteAsync"
+               OnCancel="CancelDelete" />
+
+@code {
+    private List<JadwalKonsultasiModel> jadwalList = new();
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    private JadwalKonsultasiModel? jadwalToDelete;
+    private bool isDeleting;
+
+    private string DeleteMessage => jadwalToDelete is null
+        ? string.Empty
+        : $"Hapus jadwal tanggal {jadwalToDelete.Tanggal:dd MMM yyyy} ({jadwalToDelete.JamMulai:HH:mm} - {jadwalToDelete.JamSelesai:HH:mm})?";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (ActiveUser.ActiveUserType != UserRoleType.Dosen || !ActiveUser.ActiveDosenId.HasValue)
+        {
+            Notifier.ShowWarning("Silakan pilih akun Dosen terlebih dahulu.");
+            Navigation.NavigateTo("/pilih-pengguna");
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (!ActiveUser.ActiveDosenId.HasValue) return;
+
+        isLoading = true;
+        errorMessage = null;
+
+        var result = await JadwalApi.GetByDosenAsync(ActiveUser.ActiveDosenId.Value);
+        if (result.StatusCode == 404)
+        {
+            ActiveUser.Clear();
+            Notifier.ShowWarning("Data dosen tidak ditemukan. Silakan pilih pengguna kembali.");
+            Navigation.NavigateTo("/pilih-pengguna");
+            return;
+        }
+
+        if (result.IsSuccess && result.Data is not null)
+        {
+            jadwalList = result.Data;
+        }
+        else
+        {
+            errorMessage = result.Message;
+        }
+
+        isLoading = false;
+    }
+
+    private void AskDelete(JadwalKonsultasiModel jadwal) => jadwalToDelete = jadwal;
+
+    private void CancelDelete() => jadwalToDelete = null;
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (jadwalToDelete is null || isDeleting) return;
+
+        isDeleting = true;
+        var result = await JadwalApi.DeleteAsync(jadwalToDelete.JadwalKonsultasiId);
+        isDeleting = false;
+
+        if (result.IsSuccess)
+        {
+            Notifier.ShowSuccess(result.Message);
+            jadwalToDelete = null;
+            await LoadAsync();
+        }
+        else
+        {
+            Notifier.ShowError(result.Message);
+            jadwalToDelete = null;
+        }
+    }
+}
