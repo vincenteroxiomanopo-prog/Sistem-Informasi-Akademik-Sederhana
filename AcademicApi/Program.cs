@@ -15,6 +15,7 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
+_ = AcademicApi.Services.KonsultasiRules.GetCampusTimeZone();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

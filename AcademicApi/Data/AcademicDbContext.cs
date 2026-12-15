@@ -1,5 +1,6 @@
 ﻿using AcademicApi.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace AcademicApi.Data;
 
@@ -92,6 +93,12 @@ public class AcademicDbContext : DbContext
                 .HasDefaultValue(KonstantaPerwalian.StatusKonsultasi.Diajukan);
             e.Property(k => k.AlasanPenolakan).HasMaxLength(500);
             e.Property(k => k.CatatanDosen).HasMaxLength(1000);
+
+            var utcDateTimeConverter = new ValueConverter<DateTime, DateTime>(
+                v => v,
+                v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+            e.Property(k => k.TanggalPengajuan).HasConversion(utcDateTimeConverter);
+            e.Property(k => k.WaktuCheckIn).HasConversion(utcDateTimeConverter);
 
             e.HasIndex(k => new { k.MahasiswaId, k.JadwalKonsultasiId }).IsUnique();
             e.HasIndex(k => k.JadwalKonsultasiId).IsUnique()

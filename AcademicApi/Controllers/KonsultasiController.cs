@@ -412,27 +412,21 @@ public class KonsultasiController : ControllerBase
             return Conflict(new { message = "Check-in sudah pernah dilakukan untuk konsultasi ini." });
         }
 
-        if (!double.IsFinite(request.Latitude) || request.Latitude < -90 || request.Latitude > 90)
+        var locationError = KonsultasiRules.ValidateCheckInLocation(
+            request.Latitude!.Value,
+            request.Longitude!.Value,
+            request.AkurasiLokasi);
+        if (locationError is not null)
         {
-            return BadRequest(new { message = "Latitude harus berada di antara -90 dan 90." });
+            return BadRequest(new { message = locationError });
         }
 
-        if (!double.IsFinite(request.Longitude) || request.Longitude < -180 || request.Longitude > 180)
-        {
-            return BadRequest(new { message = "Longitude harus berada di antara -180 dan 180." });
-        }
-
-        if (request.AkurasiLokasi.HasValue && (!double.IsFinite(request.AkurasiLokasi.Value) || request.AkurasiLokasi.Value <= 0))
-        {
-            return BadRequest(new { message = "Akurasi lokasi harus lebih besar dari 0." });
-        }
-
-        if (KonsultasiRules.IsCheckInTooFarInFuture(request.WaktuCheckIn, _timeProvider, maxFutureMinutes: 5))
+        if (KonsultasiRules.IsCheckInTooFarInFuture(request.WaktuCheckIn!.Value, _timeProvider, maxFutureMinutes: 5))
         {
             return BadRequest(new { message = "Waktu check-in tidak boleh lebih dari 5 menit ke depan dari waktu server." });
         }
 
-        var campusCheckInDate = DateOnly.FromDateTime(KonsultasiRules.ToCampusDateTime(request.WaktuCheckIn));
+        var campusCheckInDate = DateOnly.FromDateTime(KonsultasiRules.ToCampusDateTime(request.WaktuCheckIn.Value));
         if (campusCheckInDate != jadwal.Tanggal)
         {
             return BadRequest(new { message = "Tanggal check-in (WIB) harus sama dengan tanggal jadwal konsultasi." });
@@ -440,14 +434,14 @@ public class KonsultasiController : ControllerBase
 
         var menitSebelum = _configuration.GetValue("CheckIn:MenitSebelum", 30);
         var menitSesudah = _configuration.GetValue("CheckIn:MenitSesudah", 60);
-        if (!KonsultasiRules.IsWithinCheckInWindow(jadwal.Tanggal, jadwal.JamMulai, request.WaktuCheckIn, menitSebelum, menitSesudah))
+        if (!KonsultasiRules.IsWithinCheckInWindow(jadwal.Tanggal, jadwal.JamMulai, request.WaktuCheckIn.Value, menitSebelum, menitSesudah))
         {
             return BadRequest(new { message = $"Check-in hanya dapat dilakukan {menitSebelum} menit sebelum hingga {menitSesudah} menit sesudah jam mulai jadwal." });
         }
 
-        konsultasi.WaktuCheckIn = request.WaktuCheckIn.UtcDateTime;
-        konsultasi.LatitudeCheckIn = request.Latitude;
-        konsultasi.LongitudeCheckIn = request.Longitude;
+        konsultasi.WaktuCheckIn = request.WaktuCheckIn.Value.UtcDateTime;
+        konsultasi.LatitudeCheckIn = request.Latitude.Value;
+        konsultasi.LongitudeCheckIn = request.Longitude.Value;
         konsultasi.AkurasiLokasi = request.AkurasiLokasi;
 
         await _context.SaveChangesAsync();

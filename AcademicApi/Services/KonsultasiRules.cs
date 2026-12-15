@@ -75,6 +75,26 @@ public static class KonsultasiRules
             && campusCheckIn <= scheduleStart.AddMinutes(menitSesudah);
     }
 
+    public static string? ValidateCheckInLocation(double lat, double lon, double? akurasi)
+    {
+        if (!double.IsFinite(lat) || lat < -90 || lat > 90)
+        {
+            return "Latitude harus berada di antara -90 dan 90.";
+        }
+
+        if (!double.IsFinite(lon) || lon < -180 || lon > 180)
+        {
+            return "Longitude harus berada di antara -180 dan 180.";
+        }
+
+        if (akurasi.HasValue && (!double.IsFinite(akurasi.Value) || akurasi.Value <= 0))
+        {
+            return "Akurasi lokasi harus lebih besar dari 0.";
+        }
+
+        return null;
+    }
+
     private static TimeZoneInfo ResolveCampusTimeZone()
     {
         foreach (var id in new[] { "Asia/Jakarta", "SE Asia Standard Time" })

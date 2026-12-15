@@ -121,11 +121,6 @@ public class MahasiswaController : ControllerBase
             return NotFound(new { message = "Data mahasiswa tidak ditemukan." });
         }
 
-        if (await _context.Konsultasi.AnyAsync(k => k.MahasiswaId == id))
-        {
-            return Conflict(new { message = "Mahasiswa tidak dapat dihapus karena memiliki riwayat konsultasi." });
-        }
-
         if (!await _context.Dosen.AnyAsync(d => d.DosenId == request.DosenId))
         {
             return BadRequest(new { message = "Dosen wali tidak ditemukan. Pilih dosen wali yang tersedia." });
