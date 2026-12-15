@@ -1,6 +1,196 @@
 @AcademicApi_HostAddress = http://localhost:5072
 
-GET {{AcademicApi_HostAddress}}/weatherforecast/
+### =========================================
+### 1. CRUD UTS - DOSEN
+### =========================================
+
+GET {{AcademicApi_HostAddress}}/api/dosen
 Accept: application/json
 
 ###
+GET {{AcademicApi_HostAddress}}/api/dosen/1
+Accept: application/json
+
+###
+POST {{AcademicApi_HostAddress}}/api/dosen
+Content-Type: application/json
+
+{
+  "nidn": "0599990001",
+  "namaDosen": "Dr. Hendra Kusuma",
+  "email": "hendra@kampus.ac.id",
+  "prodi": "Informatika"
+}
+
+###
+PUT {{AcademicApi_HostAddress}}/api/dosen/4
+Content-Type: application/json
+
+{
+  "nidn": "0599990001",
+  "namaDosen": "Dr. Hendra Kusuma, M.Kom.",
+  "email": "hendra@kampus.ac.id",
+  "prodi": "Informatika"
+}
+
+###
+DELETE {{AcademicApi_HostAddress}}/api/dosen/4
+
+### =========================================
+### 2. CRUD UTS - MAHASISWA
+### =========================================
+
+GET {{AcademicApi_HostAddress}}/api/mahasiswa
+Accept: application/json
+
+###
+GET {{AcademicApi_HostAddress}}/api/mahasiswa/1
+Accept: application/json
+
+###
+POST {{AcademicApi_HostAddress}}/api/mahasiswa
+Content-Type: application/json
+
+{
+  "nim": "72250099",
+  "namaMahasiswa": "Nadia Putri",
+  "email": "nadia@student.kampus.ac.id",
+  "angkatan": 2025,
+  "dosenId": 1
+}
+
+###
+PUT {{AcademicApi_HostAddress}}/api/mahasiswa/6
+Content-Type: application/json
+
+{
+  "nim": "72250099",
+  "namaMahasiswa": "Nadia Putri Pratama",
+  "email": "nadia@student.kampus.ac.id",
+  "angkatan": 2025,
+  "dosenId": 1
+}
+
+###
+DELETE {{AcademicApi_HostAddress}}/api/mahasiswa/6
+
+### =========================================
+### 3. JADWAL KONSULTASI (7 ENDPOINT)
+### =========================================
+
+GET {{AcademicApi_HostAddress}}/api/jadwal-konsultasi
+Accept: application/json
+
+###
+GET {{AcademicApi_HostAddress}}/api/jadwal-konsultasi/1
+Accept: application/json
+
+###
+GET {{AcademicApi_HostAddress}}/api/dosen/1/jadwal-konsultasi
+Accept: application/json
+
+###
+GET {{AcademicApi_HostAddress}}/api/dosen/1/jadwal-konsultasi/tersedia
+Accept: application/json
+
+###
+POST {{AcademicApi_HostAddress}}/api/jadwal-konsultasi
+Content-Type: application/json
+
+{
+  "dosenId": 1,
+  "tanggal": "2026-12-20",
+  "jamMulai": "09:00:00",
+  "jamSelesai": "10:00:00",
+  "metode": "TatapMuka",
+  "lokasi": "Ruang Dosen Lt. 2",
+  "keterangan": "Perwalian KRS semester genap"
+}
+
+###
+PUT {{AcademicApi_HostAddress}}/api/jadwal-konsultasi/1
+Content-Type: application/json
+
+{
+  "dosenId": 1,
+  "tanggal": "2026-12-20",
+  "jamMulai": "10:00:00",
+  "jamSelesai": "11:00:00",
+  "metode": "Online",
+  "lokasi": "https://meet.google.com/abc-defg-hij",
+  "keterangan": "Dipindah ke sesi online",
+  "statusJadwal": "Tersedia"
+}
+
+###
+DELETE {{AcademicApi_HostAddress}}/api/jadwal-konsultasi/1
+
+### =========================================
+### 4. KONSULTASI PERWALIAN (9 ENDPOINT DASAR)
+### =========================================
+
+GET {{AcademicApi_HostAddress}}/api/konsultasi/1
+Accept: application/json
+
+###
+GET {{AcademicApi_HostAddress}}/api/mahasiswa/1/konsultasi
+Accept: application/json
+
+###
+GET {{AcademicApi_HostAddress}}/api/dosen/1/konsultasi
+Accept: application/json
+
+###
+POST {{AcademicApi_HostAddress}}/api/konsultasi
+Content-Type: application/json
+
+{
+  "jadwalKonsultasiId": 1,
+  "mahasiswaId": 1,
+  "topik": "Rencana pengambilan mata kuliah semester depan",
+  "deskripsi": "Diskusi mata kuliah pilihan dan jumlah SKS."
+}
+
+###
+PUT {{AcademicApi_HostAddress}}/api/konsultasi/1
+Content-Type: application/json
+
+{
+  "mahasiswaId": 1,
+  "topik": "Revisi rencana KRS semester depan",
+  "deskripsi": "Menambahkan konsultasi pengambilan kerja praktik."
+}
+
+###
+PUT {{AcademicApi_HostAddress}}/api/konsultasi/1/setujui
+Content-Type: application/json
+
+{
+  "dosenId": 1
+}
+
+###
+PUT {{AcademicApi_HostAddress}}/api/konsultasi/1/tolak
+Content-Type: application/json
+
+{
+  "dosenId": 1,
+  "alasanPenolakan": "Silakan lengkapi transkrip nilai terlebih dahulu."
+}
+
+###
+PUT {{AcademicApi_HostAddress}}/api/konsultasi/1/selesaikan
+Content-Type: application/json
+
+{
+  "dosenId": 1,
+  "catatanDosen": "Disetujui mengambil 22 SKS termasuk Kerja Praktik."
+}
+
+###
+PUT {{AcademicApi_HostAddress}}/api/konsultasi/1/batalkan
+Content-Type: application/json
+
+{
+  "mahasiswaId": 1
+}
