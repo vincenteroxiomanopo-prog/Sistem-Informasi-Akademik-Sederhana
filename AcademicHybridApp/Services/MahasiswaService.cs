@@ -7,7 +7,7 @@ public class MahasiswaService : ApiServiceBase
 {
     private const string Endpoint = "api/mahasiswa";
 
-    public MahasiswaService(HttpClient http) : base(http)
+    public MahasiswaService(HttpClient http, ConnectivityService connectivity) : base(http, connectivity)
     {
     }
 

@@ -7,7 +7,7 @@ public class DosenService : ApiServiceBase
 {
     private const string Endpoint = "api/dosen";
 
-    public DosenService(HttpClient http) : base(http)
+    public DosenService(HttpClient http, ConnectivityService connectivity) : base(http, connectivity)
     {
     }
 

@@ -1,26 +1,35 @@
+@inject ConnectivityService ConnectivitySvc
 @implements IDisposable
 
-<span class="badge @(isOnline ? "bg-success" : "bg-danger")" title="Status koneksi perangkat">
-    @(isOnline ? "Online" : "Offline")
+<span class="badge @BadgeClass" title="Status koneksi perangkat dan API">
+    @StatusText
 </span>
 
 @code {
-    private bool isOnline;
+    private string StatusText => !ConnectivitySvc.HasInternetAccess
+        ? "Offline"
+        : !ConnectivitySvc.IsApiReachable
+            ? "Offline (server tidak terjangkau)"
+            : "Online";
+
+    private string BadgeClass => !ConnectivitySvc.HasInternetAccess
+        ? "bg-danger"
+        : !ConnectivitySvc.IsApiReachable
+            ? "bg-warning text-dark"
+            : "bg-success";
 
     protected override void OnInitialized()
     {
-        isOnline = Connectivity.Current.NetworkAccess == NetworkAccess.Internet;
-        Connectivity.Current.ConnectivityChanged += OnConnectivityChanged;
+        ConnectivitySvc.OnChange += OnConnectivityChanged;
     }
 
-    private void OnConnectivityChanged(object? sender, ConnectivityChangedEventArgs e)
+    private void OnConnectivityChanged()
     {
-        isOnline = e.NetworkAccess == NetworkAccess.Internet;
         InvokeAsync(StateHasChanged);
     }
 
     public void Dispose()
     {
-        Connectivity.Current.ConnectivityChanged -= OnConnectivityChanged;
+        ConnectivitySvc.OnChange -= OnConnectivityChanged;
     }
 }

@@ -7,10 +7,12 @@ namespace AcademicHybridApp.Services;
 public abstract class ApiServiceBase
 {
     protected readonly HttpClient Http;
+    private readonly ConnectivityService _connectivity;
 
-    protected ApiServiceBase(HttpClient http)
+    protected ApiServiceBase(HttpClient http, ConnectivityService connectivity)
     {
         Http = http;
+        _connectivity = connectivity;
     }
 
     // Request GET
@@ -29,6 +31,7 @@ public abstract class ApiServiceBase
             }
 
             var data = await response.Content.ReadFromJsonAsync<T>(cancellationToken: cancellationToken);
+            _connectivity.ReportApiSuccess();
 
             return data is null
                 ? ServiceResult<T>.Failure("Data dari server kosong atau tidak dapat dibaca.", statusCode: (int)response.StatusCode)
@@ -40,6 +43,7 @@ public abstract class ApiServiceBase
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
+            _connectivity.ReportApiNetworkFailure();
             return ServiceResult<T>.Failure(ApiErrorReader.ServerUnreachable, isNetworkError: true);
         }
     }
@@ -58,12 +62,16 @@ public abstract class ApiServiceBase
         {
             var response = await request(cancellationToken);
 
-            return response.IsSuccessStatusCode
-                ? ServiceResult.Success(successMessage, statusCode: (int)response.StatusCode)
-                : ServiceResult.Failure(
-                    await ApiErrorReader.ReadMessageAsync(response),
-                    statusCode: (int)response.StatusCode,
-                    isNetworkError: false);
+            if (response.IsSuccessStatusCode)
+            {
+                _connectivity.ReportApiSuccess();
+                return ServiceResult.Success(successMessage, statusCode: (int)response.StatusCode);
+            }
+
+            return ServiceResult.Failure(
+                await ApiErrorReader.ReadMessageAsync(response),
+                statusCode: (int)response.StatusCode,
+                isNetworkError: false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -71,6 +79,7 @@ public abstract class ApiServiceBase
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
+            _connectivity.ReportApiNetworkFailure();
             return ServiceResult.Failure(ApiErrorReader.ServerUnreachable, isNetworkError: true);
         }
     }
@@ -98,6 +107,7 @@ public abstract class ApiServiceBase
             }
 
             var data = await response.Content.ReadFromJsonAsync<T>(cancellationToken: cancellationToken);
+            _connectivity.ReportApiSuccess();
 
             return data is null
                 ? ServiceResult<T>.Failure("Data dari server kosong atau tidak dapat dibaca.", statusCode: (int)response.StatusCode)
@@ -109,6 +119,7 @@ public abstract class ApiServiceBase
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
+            _connectivity.ReportApiNetworkFailure();
             return ServiceResult<T>.Failure(ApiErrorReader.ServerUnreachable, isNetworkError: true);
         }
     }

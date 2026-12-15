@@ -27,13 +27,19 @@ public class LocationService
 
             if (status != PermissionStatus.Granted)
             {
-                var isRestrictedOrDenied = status is PermissionStatus.Denied or PermissionStatus.Restricted;
+                var isPermanentlyDenied = status switch
+                {
+                    PermissionStatus.Restricted => true,
+                    PermissionStatus.Denied => !Permissions.ShouldShowRationale<Permissions.LocationWhenInUse>(),
+                    _ => false
+                };
+
                 return new LocationResult
                 {
                     IsSuccess = false,
-                    IsPermissionDeniedPermanently = isRestrictedOrDenied,
-                    ErrorMessage = isRestrictedOrDenied
-                        ? "Izin lokasi ditolak. Buka Pengaturan aplikasi di perangkat Anda lalu aktifkan izin Lokasi untuk AcademicHybridApp."
+                    IsPermissionDeniedPermanently = isPermanentlyDenied,
+                    ErrorMessage = isPermanentlyDenied
+                        ? "Izin lokasi ditolak permanen. Buka Pengaturan aplikasi di perangkat Anda lalu aktifkan izin Lokasi untuk AcademicHybridApp."
                         : "Izin lokasi diperlukan untuk mencatat check-in kehadiran."
                 };
             }

@@ -7,7 +7,7 @@ public class KonsultasiService : ApiServiceBase
 {
     private const string Endpoint = "api/konsultasi";
 
-    public KonsultasiService(HttpClient http) : base(http)
+    public KonsultasiService(HttpClient http, ConnectivityService connectivity) : base(http, connectivity)
     {
     }
 

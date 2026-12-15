@@ -7,7 +7,7 @@ public class JadwalKonsultasiService : ApiServiceBase
 {
     private const string Endpoint = "api/jadwal-konsultasi";
 
-    public JadwalKonsultasiService(HttpClient http) : base(http)
+    public JadwalKonsultasiService(HttpClient http, ConnectivityService connectivity) : base(http, connectivity)
     {
     }
 

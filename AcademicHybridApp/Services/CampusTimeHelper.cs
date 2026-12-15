@@ -30,6 +30,6 @@ public static class CampusTimeHelper
             catch (InvalidTimeZoneException) { }
         }
 
-        return TimeZoneInfo.Local;
+        throw new TimeZoneNotFoundException("Zona waktu Asia/Jakarta atau SE Asia Standard Time tidak ditemukan.");
     }
 }

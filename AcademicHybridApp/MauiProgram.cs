@@ -31,6 +31,7 @@ namespace AcademicHybridApp
             builder.Services.AddTransient<LocationService>();
             builder.Services.AddSingleton<ActiveUserService>();
             builder.Services.AddSingleton<NotificationService>();
+            builder.Services.AddSingleton<ConnectivityService>();
 
 #if DEBUG
             builder.Services.AddBlazorWebViewDeveloperTools();
