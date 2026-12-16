@@ -1,69 +1,80 @@
-# Sistem Informasi Akademik Sederhana
+# Sistem Perwalian Akademik Mobile
 
-Tugas Pengganti UTS Pemrograman Mobile 2026 — CRUD data dosen dan mahasiswa (relasi dosen wali).
-Penulis: Vincente Roxio Manopo (NIM 72240690)
+Project Akhir Semester Pemrograman Mobile 2026 oleh Vincente Roxio Manopo (NIM 72240690). Aplikasi ini mengembangkan sistem CRUD data dosen dan mahasiswa dari tahap UTS menjadi sistem perwalian akademik mobile menggunakan ASP.NET Core .NET 10 Web API (`AcademicApi`) dan .NET MAUI Blazor Hybrid (`AcademicHybridApp` dengan Bootstrap 5).
 
-Arsitektur: .NET MAUI Blazor Hybrid (`AcademicHybridApp`) → HTTP/JSON → ASP.NET Core Web API (`AcademicApi`) → EF Core → SQLite.
+## Struktur Solution
 
-## Fitur
+- `AcademicSystem.slnx`: Berkas solution utama yang memuat proyek backend dan aplikasi mobile.
+- `AcademicApi/`: Layanan REST API berbasis ASP.NET Core .NET 10, Entity Framework Core, dan SQLite (`AcademicApi/academic.db`).
+- `AcademicHybridApp/`: Aplikasi client .NET MAUI Blazor Hybrid untuk Android dan Windows yang berkomunikasi dengan `AcademicApi` melalui HTTP/JSON (`http://10.0.2.2:5072/` pada Android Emulator dan `http://localhost:5072/` pada Windows).
 
-- **a.** CRUD Dosen dan Mahasiswa dengan validasi, konfirmasi hapus, notifikasi, dan indikator loading. Dosen yang masih menjadi dosen wali tidak dapat dihapus.
-- **b.** Dropdown dosen wali pada form mahasiswa diisi dari API dosen.
-- **c.** Bonus: pencarian mahasiswa berdasarkan NIM atau nama (`GET /api/mahasiswa?cari=...`).
-- **d.** Bonus: pengurutan daftar mahasiswa berdasarkan NIM, nama, atau angkatan (`GET /api/mahasiswa?urut=nama&desc=true`), dengan mengklik judul kolom.
-- **e.** Bonus: Beranda menampilkan jumlah dosen dan mahasiswa dari data API.
+## Prasyarat dan Cara Menjalankan
 
-## Prasyarat
+### Prasyarat
 
-- **a.** Windows 10/11 dengan Developer Mode aktif (diperlukan untuk menjalankan aplikasi MAUI di Windows).
-- **b.** Visual Studio 2026 dengan workload *ASP.NET and web development* dan *.NET Multi-platform App UI development*.
-- **c.** .NET 10 SDK (ikut terpasang bersama Visual Studio 2026).
-- **d.** dotnet-ef: `dotnet tool install --global dotnet-ef`
-- **e.** Git.
+- .NET 10 SDK beserta workload `.NET MAUI` (`maui-android`).
+- `dotnet-ef` CLI (`dotnet tool install --global dotnet-ef`).
+- Android Emulator dengan target Android API 35.
 
-## Konfigurasi
+### 1. Restore dan Migrasi Database
 
-- **a. Connection string:** `AcademicApi/appsettings.json`, nilai `Data Source=academic.db`. Database SQLite berupa satu file `academic.db` yang terbentuk di folder `AcademicApi/`.
-- **b. Port API:** `AcademicApi/Properties/launchSettings.json`, profil `http`, yaitu `http://localhost:5072`.
-- **c. Alamat API untuk aplikasi:** `AcademicHybridApp/Services/ApiSettings.cs`. Windows memakai `http://localhost:5072/`. Jika port API diubah, ubah di `launchSettings.json` dan `ApiSettings.cs`.
+Jalankan perintah berikut dari root repository:
 
-## Langkah menjalankan
+```powershell
+dotnet restore AcademicApi/AcademicApi.csproj
+dotnet ef database update --project AcademicApi
+```
 
-- **a. Clone.** Buka Visual Studio 2026, klik **Clone a repository**, isi `https://github.com/vincenteroxiomanopo-prog/Sistem-Informasi-Akademik-Sederhana.git` dan folder kosong, lalu klik **Clone**.
-- **b. Buka solution.** Klik dua kali `AcademicSystem.slnx`. Tunggu restore paket NuGet selesai (indikator di pojok kiri bawah). Jika Visual Studio menawarkan pemasangan workload yang kurang, setujui.
-- **c. Buat database.** Buka **View → Terminal**, lalu jalankan perintah berikut. Perintah ini menerapkan migration pada database kosong dan mengisi data awal:
-  ```
-  dotnet ef database update --project AcademicApi
-  ```
-- **d. Atur startup.** Klik kanan Solution → **Configure Startup Projects → Multiple startup projects**. Set `AcademicApi` (profil `http`) dan `AcademicHybridApp` (target **Windows Machine**) ke *Start*.
-- **e. Jalankan.** Tekan F5. Swagger dapat dibuka di http://localhost:5072/swagger
+Perintah migrasi tersebut menerapkan `InitialCreate` dan `AddKonsultasiPerwalian` ke `AcademicApi/academic.db`, sekaligus mengisi data seed awal berupa 3 data dosen (`Dr. Anita Wijaya`, `Budi Hartono, M.Kom.`, `Citra Lestari, M.T.`) dan 5 data mahasiswa (`72230001`, `72230002`, `72240001`, `72240002`, `72220001`).
 
-Alternatif tanpa multiple startup: jalankan API dari terminal dengan `dotnet run --project AcademicApi --launch-profile http`, lalu jalankan `AcademicHybridApp` (Windows Machine) dengan Ctrl+F5.
+### 2. Menjalankan Backend (`AcademicApi`)
 
-## Data uji
+```powershell
+dotnet run --project AcademicApi --launch-profile http
+```
 
-Dibuat otomatis oleh migration. Tidak ada akun login.
+API berjalan pada port `5072` di host (`http://localhost:5072`). Dari Android Emulator, aplikasi mengakses host melalui `http://10.0.2.2:5072/`. Swagger UI tersedia di `http://localhost:5072/swagger` saat berjalan pada lingkungan `Development`.
 
-Dosen:
-- **a.** 0512345678 — Dr. Anita Wijaya (Sistem Informasi)
-- **b.** 0523456789 — Budi Hartono, M.Kom. (Informatika)
-- **c.** 0534567890 — Citra Lestari, M.T. (Sistem Informasi)
+### 3. Menjalankan Aplikasi Mobile (`AcademicHybridApp`)
 
-Mahasiswa (dosen wali):
-- **a.** 72230001 — Budi Santoso, 2023 (Dr. Anita Wijaya)
-- **b.** 72230002 — Sari Wulandari, 2023 (Dr. Anita Wijaya)
-- **c.** 72240001 — Dimas Prasetyo, 2024 (Budi Hartono, M.Kom.)
-- **d.** 72240002 — Putri Maharani, 2024 (Budi Hartono, M.Kom.)
-- **e.** 72220001 — Rizky Ananda, 2022 (Budi Hartono, M.Kom.)
+Pastikan Android Emulator (API 35) sudah aktif, lalu jalankan:
 
-## Batasan
+```powershell
+dotnet build AcademicHybridApp/AcademicHybridApp.csproj -t:Run -f net10.0-android
+```
 
-- **a.** Diuji di Windows.
-- **b.** Android (emulator dan perangkat asli) belum diuji.
+## Alur Penggunaan dan Mode Demo (`/pilih-pengguna`)
 
-## Sumber & alat bantu
+Aplikasi menyediakan halaman `/pilih-pengguna` sebagai Mode Demo untuk berpindah peran tanpa login. Identitas peran aktif disimpan secara lokal di `Preferences.Default` menggunakan kunci `ActiveUserType`, `ActiveDosenId`, dan `ActiveMahasiswaId`. Mekanisme ini ditujukan untuk simulasi peran akademik dan bukan sistem autentikasi keamanan.
 
-- **a. AI:** Claude (Anthropic) dipakai sebagai pendamping belajar: menjelaskan konsep, memandu langkah, memberi contoh kode, membantu menelusuri error, dan menyusun README ini.
-- **b. Dikerjakan sendiri:** memasukkan dan menyesuaikan kode, menjalankan dan menguji (Swagger dan aplikasi), menulis pesan commit, dan mempelajari kode agar dapat dijelaskan saat demo. AI bukan contributor repository.
-- **c. Alat lain:** Visual Studio 2026, .NET 10, EF Core 10 (SQLite), Swashbuckle (Swagger UI), Bootstrap, ekstensi SQLite Toolbox.
-- **d. Acuan:** dokumen tugas "UTS Pemrograman Mobile 2026 – Tugas Pengganti UTS".
+1. **Petugas Akademik** (`/dosen`, `/mahasiswa`): Mengelola data master Dosen dan Mahasiswa (tambah, ubah, cari, urutkan, dan hapus). Penghapusan dosen yang masih menjadi dosen wali atau memiliki jadwal konsultasi ditolak dengan status `409 Conflict`. Penghapusan mahasiswa yang memiliki riwayat konsultasi juga ditolak dengan status `409 Conflict`.
+2. **Mode Dosen** (`/dsn`): Mengelola jadwal konsultasi (`/dsn/jadwal`) dengan metode `TatapMuka` atau `Online`. Dosen memproses pengajuan mahasiswa (`/dsn/permohonan`) dengan menyetujui atau menolak (wajib mengisi alasan penolakan), serta menyelesaikan sesi konsultasi dengan mengisi catatan dosen.
+3. **Mode Mahasiswa** (`/mhs`): Melihat jadwal yang tersedia dari dosen wali (`/mhs/jadwal`), mengajukan konsultasi (`/mhs/ajukan/{JadwalId}`), mengubah topik atau membatalkan pengajuan saat status masih memungkinkan (`/mhs/konsultasi`), dan melakukan check-in lokasi GPS (`/mhs/konsultasi/{Id}/check-in`).
+
+## Pengaturan Lokasi GPS pada Android Emulator
+
+Sebelum mengambil lokasi pada halaman Check-In, atur koordinat simulasi pada Android Emulator:
+
+1. Buka panel **Extended Controls** dengan menekan tombol `...` pada bilah samping emulator.
+2. Pilih menu **Location**.
+3. Masukkan koordinat tujuan pada kolom **Latitude** dan **Longitude** (misalnya `-7.7858, 110.3783`).
+4. Tekan tombol **Set Location**, lalu kembali ke halaman Check-In di aplikasi untuk mengambil koordinat GPS.
+
+Aturan check-in pada server:
+- Hanya berlaku untuk konsultasi dengan metode `TatapMuka` yang berstatus `Disetujui`.
+- Hanya dapat dilakukan maksimal satu kali per konsultasi.
+- Jendela waktu check-in adalah 30 menit sebelum hingga 60 menit sesudah jam mulai jadwal dalam zona waktu `Asia/Jakarta` (`SE Asia Standard Time`).
+
+## Ringkasan Keputusan Desain (Q-01 s.d. Q-12)
+
+- **Q-01 dan Q-04 (Relasi Jadwal dan Konsultasi):** `JadwalKonsultasi` memiliki relasi `1-N` historis terhadap `Konsultasi` dengan filtered unique index pada status `Diajukan`, `Disetujui`, dan `Selesai`. Saat pengajuan `Ditolak` atau `Dibatalkan`, status jadwal kembali menjadi `Tersedia` agar dapat dipilih mahasiswa lain, sedangkan pasangan `(MahasiswaId, JadwalKonsultasiId)` tetap unik.
+- **Q-02, Q-06, dan Q-07 (Validasi Input):** `AlasanPenolakan` wajib diisi saat menolak pengajuan (maksimal 500 karakter). `CatatanDosen` wajib diisi saat menyelesaikan konsultasi (maksimal 1000 karakter). `AkurasiLokasi` bersifat opsional, namun nilainya harus lebih besar dari `0` jika tersedia.
+- **Q-03 (Identitas Pelaku Mode Demo):** Identitas pelaku (`DosenId` atau `MahasiswaId`) dikirim pada payload mutasi untuk memvalidasi kepemilikan data di sisi server, kecuali pada payload check-in.
+- **Q-05 dan Q-12 (Zona Waktu dan Clock Skew):** Server menggunakan `TimeProvider.System` dengan zona waktu kampus `Asia/Jakarta` (`SE Asia Standard Time`) untuk validasi jadwal dan check-in, menyimpan timestamp dalam UTC di SQLite, serta membatasi clock skew waktu check-in klien maksimal 5 menit ke depan dari waktu server.
+- **Q-08 (Perubahan Dosen Wali):** `PUT /api/mahasiswa/{id}` menolak perubahan `DosenId` dengan status `409 Conflict` apabila mahasiswa masih memiliki konsultasi berstatus `Diajukan` atau `Disetujui`.
+- **Q-09 s.d. Q-11 (Baseline, Profil API, dan Acuan Uji):** Proyek UTS digunakan sebagai baseline dengan profil API `http` (`10.0.2.2:5072` di emulator). Pengujian mengacu pada skenario regresi `R-01` s.d. `R-11` serta uji fitur `T10` s.d. `T20` dan `T26`.
+
+## Batasan Rilis
+
+- Penyimpanan offline SQLite lokal dan antrean sinkronisasi (Gerbang 4, fitur bonus) tidak diimplementasikan pada versi ini. Halaman Draft Offline (`/mhs/draft`) dan Sinkronisasi (`/mhs/sinkronisasi`) hanya menampilkan keterangan bahwa pengajuan konsultasi serta check-in membutuhkan koneksi aktif ke server.
+- Indikator konektivitas pada bilah atas aplikasi menampilkan status `Online`, `Offline (server tidak terjangkau)`, atau `Offline`.
