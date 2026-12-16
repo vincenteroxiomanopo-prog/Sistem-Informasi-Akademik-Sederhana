@@ -515,3 +515,58 @@ h1:focus {
         scroll-behavior: auto !important;
     }
 }
+
+/* ===== Polish tambahan (hanya tampilan) ===== */
+
+/* Warna biru bawaan Bootstrap mengikuti tema navy */
+:root {
+    --bs-primary: #1B365D;
+    --bs-primary-rgb: 27, 54, 93;
+    --bs-link-color: #0F5C5C;
+    --bs-link-hover-color: #0A4242;
+}
+.form-control:focus,
+.form-select:focus {
+    box-shadow: 0 0 0 3px rgba(27, 54, 93, 0.18);
+}
+.form-check-input:checked {
+    background-color: var(--acad-primary);
+    border-color: var(--acad-primary);
+}
+
+/* Titik penanda status, hanya di tabel dan kartu (bukan indikator header) */
+.table .badge::before,
+.card .badge::before {
+    content: "";
+    display: inline-block;
+    width: 0.4rem;
+    height: 0.4rem;
+    margin-right: 0.35rem;
+    border-radius: 50%;
+    background-color: currentColor;
+    vertical-align: middle;
+}
+
+/* Tombol kecil di tabel tidak terlalu tebal pada layar lebar */
+@media (min-width: 641px) {
+    .table .btn-sm {
+        min-height: 34px;
+        padding: 0.25rem 0.75rem;
+    }
+}
+
+/* Header halaman dan tombol aksi boleh membungkus di layar sempit */
+.d-flex.justify-content-between.align-items-center.mb-3 {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+.table td .d-flex.gap-1 {
+    flex-wrap: wrap;
+}
+
+/* Konten tidak melebar berlebihan di layar lebar */
+@media (min-width: 1200px) {
+    article.content {
+        max-width: 1100px;
+    }
+}
