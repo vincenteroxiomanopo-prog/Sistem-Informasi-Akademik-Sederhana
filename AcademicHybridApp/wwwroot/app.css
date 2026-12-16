@@ -35,6 +35,22 @@ h1, .h1 {
     margin-bottom: 1rem;
 }
 
+article.content h1::after {
+    content: "";
+    display: block;
+    width: 2.5rem;
+    height: 3px;
+    margin-top: 0.4rem;
+    background: var(--acad-accent);
+}
+
+.display-6 {
+    font-weight: 700;
+    font-size: 2.25rem;
+    color: var(--acad-primary);
+    line-height: 1.1;
+}
+
 h2, .h2 {
     font-size: 1.25rem;
 }
@@ -207,6 +223,10 @@ textarea.form-control {
     border-color: var(--acad-primary) !important;
 }
 
+.card:has(.display-6) {
+    border-top: 3px solid var(--acad-primary);
+}
+
 .card-header {
     background-color: var(--acad-surface-subtle);
     border-bottom: 1px solid var(--acad-border);
@@ -327,24 +347,28 @@ textarea.form-control {
 .alert-success {
     background-color: #F0FDF4;
     border-color: #BBF7D0;
+    border-left: 4px solid var(--acad-success);
     color: var(--acad-success);
 }
 
 .alert-warning {
     background-color: #FFFBEB;
     border-color: #FDE68A;
+    border-left: 4px solid var(--acad-warning);
     color: var(--acad-warning);
 }
 
 .alert-danger {
     background-color: #FEF2F2;
     border-color: #FECACA;
+    border-left: 4px solid var(--acad-danger);
     color: var(--acad-danger);
 }
 
 .alert-info {
     background-color: #F0FDFA;
     border-color: #99F6E4;
+    border-left: 4px solid var(--acad-accent);
     color: var(--acad-accent);
 }
 
@@ -478,5 +502,16 @@ h1:focus {
 
     .card-body {
         padding: 1rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
     }
 }
