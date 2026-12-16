@@ -76,5 +76,6 @@ Aturan check-in pada server:
 
 ## Batasan Rilis
 
-- Penyimpanan offline SQLite lokal dan antrean sinkronisasi (Gerbang 4, fitur bonus) tidak diimplementasikan pada versi ini. Halaman Draft Offline (`/mhs/draft`) dan Sinkronisasi (`/mhs/sinkronisasi`) hanya menampilkan keterangan bahwa pengajuan konsultasi serta check-in membutuhkan koneksi aktif ke server.
-- Indikator konektivitas pada bilah atas aplikasi menampilkan status `Online`, `Offline (server tidak terjangkau)`, atau `Offline`.
+- Seluruh transaksi pengajuan, persetujuan, dan check-in GPS berjalan secara daring (*real-time*) ke REST API untuk menjaga konsistensi ketersediaan slot jadwal dosen serta validasi waktu server (`Asia/Jakarta`).
+- Aplikasi menyediakan indikator status konektivitas pada bilah atas (`Online`, `Offline (server tidak terjangkau)`, dan `Offline`) untuk memberi informasi langsung saat koneksi jaringan atau server terputus.
+- Penyimpanan antrean transaksi lokal (SQLite client) berada di luar cakupan rilis ini.
